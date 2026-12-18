@@ -16,8 +16,8 @@ onMounted(async () => {
   <n-modal v-model:show="showing">
     <n-dialog :showIcon="false" @close="showing = false">
       <div class="flex flex-col items-center gap-row-6">
-        <img :src="icon" alt="icon" class="w-32 h-32" />
-        <div class="text-center text-gray-400 text-xs">
+        <img :src="icon" alt="icon" class="w-28 h-28 rounded-2xl" />
+        <div class="text-center about-muted text-xs">
           <div>
             如果本项目对你有帮助，欢迎来
             <n-a href="https://github.com/lanyeeee/jmcomic-downloader" target="_blank">GitHub</n-a>
@@ -26,20 +26,20 @@ onMounted(async () => {
           <div class="mt-1">你的支持是我持续更新维护的动力🙏</div>
         </div>
         <div class="flex flex-col w-full gap-row-3 px-6">
-          <div class="flex items-center justify-between py-2 px-4 bg-gray-100 rounded-lg">
-            <span class="text-gray-500">软件版本</span>
+          <div class="flex items-center justify-between py-2 px-4 about-row rounded-lg">
+            <span class="about-label">软件版本</span>
             <div class="font-medium">v{{ version }}</div>
           </div>
-          <div class="flex items-center justify-between py-2 px-4 bg-gray-100 rounded-lg">
-            <span class="text-gray-500">开源地址</span>
+          <div class="flex items-center justify-between py-2 px-4 about-row rounded-lg">
+            <span class="about-label">开源地址</span>
             <n-a href="https://github.com/lanyeeee/jmcomic-downloader" target="_blank">GitHub</n-a>
           </div>
-          <div class="flex items-center justify-between py-2 px-4 bg-gray-100 rounded-lg">
-            <span class="text-gray-500">问题反馈</span>
+          <div class="flex items-center justify-between py-2 px-4 about-row rounded-lg">
+            <span class="about-label">问题反馈</span>
             <n-a href="https://github.com/lanyeeee/jmcomic-downloader/issues" target="_blank">GitHub Issues</n-a>
           </div>
         </div>
-        <div class="flex flex-col text-xs items-center text-gray-400">
+        <div class="flex flex-col text-xs items-center about-muted">
           <div>
             Copyright © 2024-2026
             <n-a href="https://github.com/lanyeeee" target="_blank">lanyeeee</n-a>
@@ -54,3 +54,16 @@ onMounted(async () => {
     </n-dialog>
   </n-modal>
 </template>
+
+<style scoped>
+.about-row {
+  background: var(--paper-100);
+  border: 1px solid var(--line);
+}
+.about-muted {
+  color: var(--ink-400);
+}
+.about-label {
+  color: var(--ink-500);
+}
+</style>

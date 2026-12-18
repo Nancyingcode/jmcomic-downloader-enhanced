@@ -1,12 +1,12 @@
 <script setup lang="tsx">
 import { PartialSelectionOptions, SelectionArea, SelectionEvent } from '@viselect/vue'
 import { computed, defineComponent, nextTick, PropType, ref, watch, watchEffect, useTemplateRef } from 'vue'
-import { ChapterInfo, commands, DownloadTaskState } from '../../../bindings.ts'
+import { ChapterInfo, commands } from '../../../bindings.ts'
 import { useStore } from '../../../store.ts'
-import { DropdownOption, NButton, NCheckbox, NDropdown, NRadioButton, NRadioGroup } from 'naive-ui'
+import { DropdownOption, NDropdown } from 'naive-ui'
 import { ChapterPaneMode } from '../ChapterPane.vue'
-
-type State = DownloadTaskState | 'Idle'
+import { SelectionAreaApi } from '../../../types.ts'
+import { PhArrowClockwise, PhCheck, PhDownloadSimple } from '@phosphor-icons/vue'
 
 const store = useStore()
 
@@ -26,7 +26,7 @@ const selectionOptions: PartialSelectionOptions = {
 const chapterInfos = computed<ChapterInfo[]>(() => store.pickedComic?.chapterInfos ?? [])
 const checkedIds = ref<Set<number>>(new Set())
 const selectedIds = ref<Set<number>>(new Set())
-const selectionAreaRef = useTemplateRef('selectionAreaRef')
+const selectionAreaRef = useTemplateRef<SelectionAreaApi>('selectionAreaRef')
 
 function clearCheckedAndSelected() {
   checkedIds.value.clear()
@@ -158,12 +158,8 @@ async function downloadCheckedChapters() {
   await commands.createDownloadTasks(store.pickedComic, chapterIdsToDownload)
 }
 
-function getChapterState(chapter: ChapterInfo): State {
-  return store.progresses.get(chapter.chapterId)?.state ?? 'Idle'
-}
-
 function isDownloadingChapter(chapter: ChapterInfo) {
-  const state = getChapterState(chapter)
+  const state = store.progresses.get(chapter.chapterId)?.state
   return state === 'Pending' || state === 'Downloading' || state === 'Paused'
 }
 
@@ -184,8 +180,8 @@ function checkNewChapters() {
   checkedIds.value = new Set(newChapterIds)
 }
 
-const ChapterCheckbox = defineComponent({
-  name: 'ChapterCheckbox',
+const ChapterItem = defineComponent({
+  name: 'ChapterItem',
   props: {
     chapter: {
       type: Object as PropType<ChapterInfo>,
@@ -193,60 +189,138 @@ const ChapterCheckbox = defineComponent({
     },
   },
   setup(props) {
+    const chapterId = computed(() => props.chapter.chapterId)
+    const progress = computed(() => store.progresses.get(chapterId.value))
+    const isDownloadedChapterFlag = computed(() => props.chapter.isDownloaded === true)
+    const downloading = computed(() => {
+      const state = progress.value?.state
+      return state === 'Pending' || state === 'Downloading' || state === 'Paused'
+    })
+    const selectable = computed(() => !downloading.value && !isDownloadedChapterFlag.value)
+    const checked = computed(() => checkedIds.value.has(chapterId.value))
+    const selected = computed(() => selectedIds.value.has(chapterId.value))
+
+    function toggle() {
+      if (!selectable.value) {
+        return
+      }
+      if (checkedIds.value.has(chapterId.value)) {
+        checkedIds.value.delete(chapterId.value)
+      } else {
+        checkedIds.value.add(chapterId.value)
+      }
+    }
+
+    const statusText = computed(() => {
+      const p = progress.value
+      if (p !== undefined) {
+        if (p.state === 'Downloading') {
+          return Number.isFinite(p.percentage) ? `下载中 ${Math.round(p.percentage)}%` : '下载中'
+        }
+        if (p.state === 'Paused') return '已暂停'
+        if (p.state === 'Pending') return '排队中'
+        if (p.state === 'Failed') return '下载失败'
+      }
+      if (isDownloadedChapterFlag.value) return '已下载'
+      return checked.value ? '待下载' : '未下载'
+    })
+
+    const useNumeric = computed(() => progress.value !== undefined && progress.value.state === 'Downloading')
+
     return () => (
-      <NCheckbox
-        data-key={props.chapter.chapterId}
+      <div
+        data-key={chapterId.value}
         class={[
-          'hover:bg-gray-200!',
-          {
-            selectable: isChapterSelectable(props.chapter),
-            selected: selectedIds.value.has(props.chapter.chapterId),
-            downloaded: isDownloadedChapter(props.chapter),
-            downloading: !isDownloadedChapter(props.chapter) && isDownloadingChapter(props.chapter),
-          },
+          'chap',
+          selectable.value && 'selectable',
+          isDownloadedChapterFlag.value && 'chap--downloaded',
+          downloading.value && 'chap--downloading',
+          checked.value && 'chap--checked',
+          selected.value && 'chap--selected',
         ]}
-        checked={checkedIds.value.has(props.chapter.chapterId)}
-        onUpdate:checked={(checked: boolean) => {
-          if (checked) {
-            checkedIds.value.add(props.chapter.chapterId)
-          } else {
-            checkedIds.value.delete(props.chapter.chapterId)
-          }
-        }}
-        label={props.chapter.chapterTitle}
-        disabled={!isChapterSelectable(props.chapter)}
-      />
+        onClick={toggle}>
+        <span class="chap__check">
+          <PhCheck size={11} weight="bold" />
+        </span>
+        <span class="chap__title" title={props.chapter.chapterTitle}>
+          {props.chapter.chapterTitle}
+        </span>
+        <span class={['chap__status', useNumeric.value && 'num']}>{statusText.value}</span>
+      </div>
     )
   },
 })
 </script>
 
 <template>
-  <div v-if="store.pickedComic !== undefined" class="flex-1 flex flex-col overflow-auto">
-    <div class="flex items-center select-none pt-2 gap-1 px-2">
-      <n-radio-group v-model:value="chapterPaneMode" size="small">
-        <n-radio-button value="download">下载</n-radio-button>
-        <n-radio-button value="export">导出</n-radio-button>
-      </n-radio-group>
-      <n-button
-        class="ml-auto"
-        size="small"
-        :loading="props.reloading"
-        :disabled="props.reloading"
-        @click="props.reload">
-        刷新
-      </n-button>
-      <n-button size="small" :disabled="newChapterCount === 0" @click="checkNewChapters">勾选新内容</n-button>
-      <n-button size="small" type="primary" @click="downloadCheckedChapters">下载勾选章节</n-button>
+  <div v-if="store.pickedComic !== undefined" class="chapter-panel">
+    <div class="chapter-toolbar">
+      <div class="ui-seg ui-seg--inline">
+        <button
+          type="button"
+          class="ui-seg__item"
+          :class="{ 'is-active': chapterPaneMode === 'download' }"
+          @click="chapterPaneMode = 'download'">
+          下载
+        </button>
+        <button
+          type="button"
+          class="ui-seg__item"
+          :class="{ 'is-active': chapterPaneMode === 'export' }"
+          @click="chapterPaneMode = 'export'">
+          导出
+        </button>
+      </div>
+      <div class="chapter-toolbar__right">
+        <button type="button" class="ui-btn ui-btn--secondary ui-btn--sm" :disabled="props.reloading" @click="props.reload">
+          <PhArrowClockwise :size="14" :class="{ 'animate-spin': props.reloading }" />刷新
+        </button>
+        <button type="button" class="ui-btn ui-btn--soft ui-btn--sm" :disabled="newChapterCount === 0" @click="checkNewChapters">
+          <PhCheck :size="14" />勾选新内容
+        </button>
+        <button type="button" class="ui-btn ui-btn--primary ui-btn--sm" :disabled="checkedIds.size === 0" @click="downloadCheckedChapters">
+          <PhDownloadSimple :size="14" />下载勾选章节
+        </button>
+      </div>
+    </div>
+
+    <div class="chapter-list-head">
+      <div class="section-title">
+        章节列表 <span class="num">{{ chapterInfos.length }} CHAPTERS</span>
+      </div>
+      <div class="section-meta">
+        <span v-if="checkedIds.size > 0" class="picked-chip">
+          <PhCheck :size="11" weight="bold" />已勾选 <span class="num">{{ checkedIds.size }}</span> 话
+        </span>
+      </div>
     </div>
 
     <SelectionArea ref="selectionAreaRef" :options="selectionOptions" @move="updateSelectedIds" @start="unselectAll" />
 
-    <div
-      class="chapter-download-pane-selection-container box-border p-2 overflow-auto h-full"
-      @contextmenu="showDropdown">
-      <div class="grid grid-cols-3 gap-1.5 w-full">
-        <ChapterCheckbox v-for="chapter in chapterInfos" :key="chapter.chapterId" :chapter="chapter" />
+    <div class="chapter-download-pane-selection-container" @contextmenu="showDropdown">
+      <div class="chapter-grid">
+        <ChapterItem v-for="chapter in chapterInfos" :key="chapter.chapterId" :chapter="chapter" />
+      </div>
+    </div>
+
+    <div class="chap-foot">
+      <div class="legend">
+        <span class="legend__item"><span class="legend__dot legend__dot--done"></span>已下载</span>
+        <span class="legend__item"><span class="legend__dot legend__dot--active"></span>下载中</span>
+        <span class="legend__item"><span class="legend__dot legend__dot--picked"></span>已勾选</span>
+        <span class="legend__item"><span class="legend__dot legend__dot--idle"></span>未下载</span>
+      </div>
+      <div class="chap-foot__right">
+        <span class="ui-hint">
+          <span class="ui-kbd">拖动</span><span class="ui-kbd">右键</span>框选 · 右键菜单
+        </span>
+        <button
+          type="button"
+          class="ui-btn ui-btn--primary ui-btn--sm"
+          :disabled="checkedIds.size === 0"
+          @click="downloadCheckedChapters">
+          <PhDownloadSimple :size="14" />下载 <span class="num">{{ checkedIds.size }}</span> 话
+        </button>
       </div>
     </div>
 
@@ -260,29 +334,3 @@ const ChapterCheckbox = defineComponent({
       :on-clickoutside="() => (dropdownShowing = false)" />
   </div>
 </template>
-
-<style scoped>
-.chapter-download-pane-selection-container {
-  @apply select-none overflow-auto;
-}
-
-.chapter-download-pane-selection-container .selected {
-  @apply bg-[rgb(204,232,255)] !important;
-}
-
-.chapter-download-pane-selection-container .downloaded {
-  @apply bg-[rgba(24,160,88,0.16)];
-}
-
-.chapter-download-pane-selection-container .downloading {
-  @apply bg-[rgba(114,46,209,0.16)];
-}
-
-:deep(.n-checkbox__label) {
-  @apply overflow-hidden whitespace-nowrap text-ellipsis;
-}
-
-:global(.selection-area) {
-  @apply bg-[rgba(46,115,252,0.5)];
-}
-</style>

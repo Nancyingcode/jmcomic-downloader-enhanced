@@ -1,0 +1,88 @@
+/* ============================================================
+   JM Downloader · Design Tokens
+   Direction: Warm Paper Reading Room（暖纸阅览室）
+   ============================================================ */
+
+:root {
+  --brand-50: #FFF6EC;
+  --brand-100: #FFEAD8;
+  --brand-200: #FFD2AE;
+  --brand-300: #FFB47A;
+  --brand-400: #FF9238;
+  --brand-500: #FF7A00;
+  --brand-600: #DD5A00;
+  --brand-700: #B84300;
+  --brand-800: #92350A;
+
+  --ink-950: #17120D;
+  --ink-900: #211A13;
+  --ink-800: #342A20;
+  --ink-700: #4A3F34;
+  --ink-600: #66594C;
+  --ink-500: #817366;
+  --ink-400: #A09487;
+  --ink-300: #C2B7A9;
+  --ink-200: #DDD3C7;
+
+  --paper-0: #FFFFFF;
+  --paper-50: #FFFCF7;
+  --paper-100: #F7F1E8;
+  --paper-200: #EFE6DA;
+  --paper-300: #E4D8C8;
+  --line: #EBE2D5;
+  --line-strong: #DDD1C1;
+
+  --success-600: #187A53;
+  --success-500: #1F9E6B;
+  --success-100: #E6F7EF;
+  --success-line: #C4E9D8;
+  --info-500: #3277E0;
+  --info-100: #EAF2FF;
+  --warn-600: #A66C06;
+  --warn-500: #CF8F17;
+  --warn-100: #FFF3D9;
+  --warn-line: #F1D9A6;
+  --danger-600: #B83636;
+  --danger-500: #D84848;
+  --danger-100: #FCEBEB;
+  --danger-line: #F3C7C7;
+  --violet-500: #6E56CF;
+
+  --font-ui: "HarmonyOS Sans SC", "MiSans", "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+  --font-num: "Bahnschrift", "DIN Alternate", "Segoe UI", sans-serif;
+
+  --shadow-1: 0 1px 2px rgba(46, 32, 18, .05), 0 4px 10px -6px rgba(46, 32, 18, .14);
+  --shadow-2: 0 2px 4px rgba(46, 32, 18, .06), 0 14px 28px -14px rgba(46, 32, 18, .24);
+}
+
+* { box-sizing: border-box; }
+
+html, body, #app { height: 100%; }
+
+body {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  color: var(--ink-900);
+  background: var(--paper-100);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+}
+
+::selection { background: rgba(255, 122, 0, .22); }
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #DDD1C1; border-radius: 999px; border: 3px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background: #C2B7A9; background-clip: content-box; border: 3px solid transparent; }
+
+/* viselect 框选矩形统一为品牌橙 */
+.selection-area { background: rgba(255, 122, 0, .20) !important; border: 1px solid rgba(255, 122, 0, .45); border-radius: 4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

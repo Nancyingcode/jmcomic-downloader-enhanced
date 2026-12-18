@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang='zh-CN'>
+<head>
+<meta charset='utf-8'>
+<title>03 · 本地库存 · 收藏夹</title>
+<link rel='stylesheet' href='app.css'>
+<style>
+  .num { font-family: var(--font-num); letter-spacing: .02em; }
+</style>
+</head>
+<body>
+<svg width='0' height='0' style='position:absolute' aria-hidden='true'>
+  <symbol id='i-search' viewBox='0 0 24 24'><circle cx='11' cy='11' r='7'/><path d='M20.5 20.5l-3.6-3.6'/></symbol>
+  <symbol id='i-bookmark' viewBox='0 0 24 24'><path d='M6.5 4h11v16l-5.5-3.8L6.5 20z'/></symbol>
+  <symbol id='i-calendar' viewBox='0 0 24 24'><rect x='4' y='5.5' width='16' height='15' rx='2.5'/><path d='M4 10h16M8.5 3.5v4M15.5 3.5v4'/></symbol>
+  <symbol id='i-library' viewBox='0 0 24 24'><rect x='4' y='4' width='6.5' height='6.5' rx='1.5'/><rect x='13.5' y='4' width='6.5' height='6.5' rx='1.5'/><rect x='4' y='13.5' width='6.5' height='6.5' rx='1.5'/><rect x='13.5' y='13.5' width='6.5' height='6.5' rx='1.5'/></symbol>
+  <symbol id='i-book' viewBox='0 0 24 24'><path d='M6 4h9.5a2.5 2.5 0 0 1 2.5 2.5V20H8.5A2.5 2.5 0 0 1 6 17.5z'/><path d='M6 7.5h12'/></symbol>
+  <symbol id='i-download' viewBox='0 0 24 24'><path d='M12 4v11M7.5 10.5L12 15l4.5-4.5M5 20h14'/></symbol>
+  <symbol id='i-gear' viewBox='0 0 24 24'><circle cx='12' cy='12' r='3.2'/><path d='M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2.1 2.1M15.9 15.9L18 18M18 6l-2.1 2.1M8.1 15.9L6 18'/></symbol>
+  <symbol id='i-clock' viewBox='0 0 24 24'><circle cx='12' cy='12' r='8.5'/><path d='M12 7.5V12l3 2'/></symbol>
+  <symbol id='i-user' viewBox='0 0 24 24'><circle cx='12' cy='8.3' r='3.8'/><path d='M4.5 20c.6-3.8 3.8-5.6 7.5-5.6s6.9 1.8 7.5 5.6'/></symbol>
+  <symbol id='i-chev' viewBox='0 0 24 24'><path d='M6.5 9.5L12 15l5.5-5.5'/></symbol>
+  <symbol id='i-check' viewBox='0 0 24 24'><path d='M5 12.5l4.6 4.6L19 6.8'/></symbol>
+  <symbol id='i-x' viewBox='0 0 24 24'><path d='M6.5 6.5l11 11M17.5 6.5l-11 11'/></symbol>
+  <symbol id='i-folder' viewBox='0 0 24 24'><path d='M3.5 7.5A2 2 0 0 1 5.5 5.5h3.6l2 2h7.4a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z'/></symbol>
+  <symbol id='i-refresh' viewBox='0 0 24 24'><path d='M20 12a8 8 0 1 1-2.6-5.9'/><path d='M20 4.5v4.8h-4.8'/></symbol>
+  <symbol id='i-zip' viewBox='0 0 24 24'><path d='M6.5 3.5h7.5l4 4v13h-11.5z'/><path d='M14 3.5v4h4M12 9v1.5M12 12v1.5M12 15v1.5'/></symbol>
+  <symbol id='i-pdf' viewBox='0 0 24 24'><path d='M6.5 3.5h7.5l4 4v13h-11.5z'/><path d='M14 3.5v4h4M9 13.5h6M9 16.5h4'/></symbol>
+  <symbol id='i-more' viewBox='0 0 24 24'><circle cx='5.5' cy='12' r='1.2'/><circle cx='12' cy='12' r='1.2'/><circle cx='18.5' cy='12' r='1.2'/></symbol>
+  <symbol id='i-cloud' viewBox='0 0 24 24'><path d='M7 18.5a4.2 4.2 0 0 1 .4-8.4 5.6 5.6 0 0 1 10.7 1.1 3.7 3.7 0 0 1 .3 7.3'/><path d='M12 12v6.5M9.4 15.8L12 18.4l2.6-2.6'/></symbol>
+  <symbol id='i-pen' viewBox='0 0 24 24'><path d='M4.5 19.5l1-4L16 5a2.1 2.1 0 0 1 3 3L8.5 18.5z'/><path d='M14 7l3 3'/></symbol>
+  <symbol id='i-grid' viewBox='0 0 24 24'><rect x='4' y='4' width='6.5' height='6.5' rx='1.5'/><rect x='13.5' y='4' width='6.5' height='6.5' rx='1.5'/><rect x='4' y='13.5' width='6.5' height='6.5' rx='1.5'/><rect x='13.5' y='13.5' width='6.5' height='6.5' rx='1.5'/></symbol>
+  <symbol id='i-list' viewBox='0 0 24 24'><path d='M8.5 6.5h11M8.5 12h11M8.5 17.5h11M4.5 6.5h.2M4.5 12h.2M4.5 17.5h.2'/></symbol>
+</svg>
+
+<div class='board'>
+  <header class='board-head'>
+    <div>
+      <div class='board-kicker'>VISUAL UPGRADE · ARTBOARD 03</div>
+      <h1 class='board-title'>本地库存 · 收藏夹管理 <span>方向 A · 暖纸阅览室 / Warm Paper Reading Room</span></h1>
+    </div>
+    <div class='board-meta'>
+      <span class='board-tag'>桌面窗口 <strong>1600 × 1000</strong></span>
+      <span class='board-tag'>基线 <strong>v0.18.0</strong></span>
+      <span class='board-tag'>场景 <strong>库存 / 收藏</strong></span>
+    </div>
+  </header>
+
+  <div class='app'>
+    <div class='topbar'>
+      <div class='brand'>
+        <div class='brand__mark'><svg class='ic'><use href='#i-book'/></svg></div>
+        <div class='brand__name'>JM 下载器</div>
+        <div class='brand__ver'>v0.18</div>
+      </div>
+      <nav class='nav'>
+        <span class='nav__item'><svg class='ic'><use href='#i-search'/></svg>搜索</span>
+        <span class='nav__item'><svg class='ic'><use href='#i-bookmark'/></svg>收藏夹</span>
+        <span class='nav__item'><svg class='ic'><use href='#i-calendar'/></svg>每周必看</span>
+        <span class='nav__item is-active'><svg class='ic'><use href='#i-library'/></svg>本地库存<span class='nav__badge'>128</span></span>
+        <span class='nav__item'><svg class='ic'><use href='#i-book'/></svg>章节详情</span>
+      </nav>
+      <div class='topbar__spacer'></div>
+      <div class='topbar__right'>
+        <span class='speed-chip'><span class='pulse'></span>0.96 MB/s</span>
+        <span class='ic-btn' title='日志'><svg class='ic'><use href='#i-clock'/></svg></span>
+        <span class='ic-btn' title='配置'><svg class='ic'><use href='#i-gear'/></svg></span>
+        <div class='avatar-wrap'>
+          <div class='avatar'>N</div>
+          <span class='avatar-wrap__name'>Nanami</span>
+          <svg class='ic'><use href='#i-chev'/></svg>
+        </div>
+      </div>
+    </div>
+
+    <div class='workspace'>
+      <!-- ============ 左：本地库存 ============ -->
+      <section class='panel panel--catalog'>
+        <div class='lib-head'>
+          <div class='lib-top'>
+            <div>
+              <div class='eyebrow'>LIBRARY · 本地库存</div>
+              <div class='lib-title-row'>
+                <h2 class='lib-title'>本地库存</h2>
+                <span class='lib-count'>共 <strong>128</strong> 本 · 占用 <strong>86.4 GB</strong></span>
+              </div>
+            </div>
+            <div class='view-toggle'>
+              <span class='view-toggle__btn is-active'><svg class='ic'><use href='#i-list'/></svg></span>
+              <span class='view-toggle__btn'><svg class='ic'><use href='#i-grid'/></svg></span>
+            </div>
+          </div>
+          <div class='lib-dir-row'>
+            <div class='lib-dir'>
+              <span class='lib-dir__label'>导出目录</span>
+              <span class='lib-dir__path'>D:\Comics\JM\Exports</span>
+              <span class='ic-btn' title='更改目录'><svg class='ic'><use href='#i-pen'/></svg></span>
+              <span class='ic-btn' title='打开目录'><svg class='ic'><use href='#i-folder'/></svg></span>
+            </div>
+            <span class='btn btn--secondary btn--sm'><svg class='ic'><use href='#i-refresh'/></svg>更新库存</span>
+          </div>
+          <div class='lib-toolbar is-active'>
+            <div class='sel-count'><span class='dotcheck'><svg class='ic'><use href='#i-check'/></svg></span> 已勾选 <span class='num'>2</span> 本 <span class='muted'>· 左键拖动框选 · 右键更多</span></div>
+            <div class='toolbar-actions'>
+              <span class='btn btn--soft btn--sm'><svg class='ic'><use href='#i-zip'/></svg>导出 CBZ</span>
+              <span class='btn btn--primary btn--sm'><svg class='ic'><use href='#i-pdf'/></svg>导出 PDF</span>
+            </div>
+          </div>
+        </div>
+
+        <div class='lib-list'>
+          <div class='lib-row is-checked'>
+            <span class='checksq is-checked'><svg class='ic'><use href='#i-check'/></svg></span>
+            <div class='cover cover--4 cover--sm'>
+              <span class='cover__no'>JM·4834</span>
+              <span class='cover__txt'>深绿回廊</span>
+            </div>
+            <div class='lib-main'>
+              <div class='lib-name-row'><span class='lib-name'>深绿回廊</span><span class='tag'>奇幻</span><span class='tag'>冒险</span><span class='tag tag--success'>已导出</span></div>
+              <div class='lib-author'>黑川灯<span class='dot-sep'></span>JM <span class='num'>483450</span></div>
+              <div class='lib-meta'><span><span class='num'>37</span> 话</span><span class='dot-sep'></span><span><span class='num'>412</span> 张图</span><span class='dot-sep'></span><span><span class='num'>268 MB</span></span><span class='dot-sep'></span><span>更新于 <span class='num'>12-14</span></span></div>
+            </div>
+            <div class='lib-actions'>
+              <span class='icon-btn' title='打开下载目录'><svg class='ic'><use href='#i-folder'/></svg></span>
+              <span class='icon-btn' title='导出 CBZ'><svg class='ic'><use href='#i-zip'/></svg></span>
+              <span class='icon-btn' title='导出 PDF'><svg class='ic'><use href='#i-pdf'/></svg></span>
+            </div>
+          </div>
+
+          <div class='lib-row is-checked'>
+            <span class='checksq is-checked'><svg class='ic'><use href='#i-check'/></svg></span>
+            <div class='cover cover--1 cover--sm'>
+              <span class='cover__no'>JM·4821</span>
+              <span class='cover__txt'>星海拾遗</span>
+            </div>
+            <div class='lib-main'>
+              <div class='lib-name-row'><span class='lib-name'>星海拾遗：失落的观测站</span><span class='tag'>科幻</span><span class='tag'>悬疑</span></div>
+              <div class='lib-author'>白河千夏<span class='dot-sep'></span>JM <span class='num'>482103</span></div>
+              <div class='lib-meta'><span><span class='num'>84</span> 话</span><span class='dot-sep'></span><span><span class='num'>1008</span> 张图</span><span class='dot-sep'></span><span><span class='num'>1.24 GB</span></span><span class='dot-sep'></span><span>更新于 <span class='num'>12-12</span></span></div>
+            </div>
+            <div class='lib-actions'>
+              <span class='icon-btn' title='打开下载目录'><svg class='ic'><use href='#i-folder'/></svg></span>
+              <span class='icon-btn' title='导出 CBZ'><svg class='ic'><use href='#i-zip'/></svg></span>
+              <span class='icon-btn' title='导出 PDF'><svg class='ic'><use href='#i-pdf'/></svg></span>
+            </div>
+          </div>
+
+          <div class='lib-row'>
+            <span class='checksq'></span>
+            <div class='cover cover--2 cover--sm'>
+              <span class='cover__no'>JM·4829</span>
+              <span class='cover__txt'>雨夜列车</span>
+            </div>
+            <div class='lib-main'>
+              <div class='lib-name-row'><span class='lib-name'>雨夜列车与第七站台</span><span class='tag'>悬疑</span><span class='tag'>都市</span></div>
+              <div class='lib-author'>橘海月<span class='dot-sep'></span>JM <span class='num'>482961</span></div>
+              <div class='lib-meta'><span><span class='num'>61</span> 话</span><span class='dot-sep'></span><span><span class='num'>732</span> 张图</span><span class='dot-sep'></span><span><span class='num'>642 MB</span></span><span class='dot-sep'></span><span>更新于 <span class='num'>12-10</span></span></div>
+            </div>
+            <div class='lib-actions'>
+              <span class='icon-btn' title='打开下载目录'><svg class='ic'><use href='#i-folder'/></svg></span>
+              <span class='icon-btn' title='导出 CBZ'><svg class='ic'><use href='#i-zip'/></svg></span>
+              <span class='icon-btn' title='导出 PDF'><svg class='ic'><use href='#i-pdf'/></svg></span>
+            </div>
+          </div>
+
+          <div class='lib-row'>
+            <span class='checksq'></span>
+            <div class='cover cover--3 cover--sm'>
+              <span class='cover__no'>JM·4832</span>
+              <span class='cover__txt'>夏日回声</span>
+            </div>
+            <div class='lib-main'>
+              <div class='lib-name-row'><span class='lib-name'>夏日回声 限定短篇集</span><span class='tag'>青春</span><span class='tag'>治愈</span></div>
+              <div class='lib-author'>小野寺凛<span class='dot-sep'></span>JM <span class='num'>483207</span></div>
+              <div class='lib-meta'><span><span class='num'>24</span> 话</span><span class='dot-sep'></span><span><span class='num'>288</span> 张图</span><span class='dot-sep'></span><span><span class='num'>264 MB</span></span><span class='dot-sep'></span><span>更新于 <span class='num'>12-08</span></span></div>
+            </div>
+            <div class='lib-actions'>
+              <span class='icon-btn' title='打开下载目录'><svg class='ic'><use href='#i-folder'/></svg></span>
+              <span class='icon-btn' title='导出 CBZ'><svg class='ic'><use href='#i-zip'/></svg></span>
+              <span class='icon-btn' title='导出 PDF'><svg class='ic'><use href='#i-pdf'/></svg></span>
+            </div>
+          </div>
+
+          <div class='lib-row'>
+            <span class='checksq'></span>
+            <div class='cover cover--5 cover--sm'>
+              <span class='cover__no'>JM·4836</span>
+              <span class='cover__txt'>蓝调星图</span>
+            </div>
+            <div class='lib-main'>
+              <div class='lib-name-row'><span class='lib-name'>蓝调星图</span><span class='tag'>科幻</span><span class='tag'>恋爱</span></div>
+              <div class='lib-author'>眠山<span class='dot-sep'></span>JM <span class='num'>483612</span></div>
+              <div class='lib-meta'><span><span class='num'>46</span> 话</span><span class='dot-sep'></span><span><span class='num'>552</span> 张图</span><span class='dot-sep'></span><span><span class='num'>384 MB</span></span><span class='dot-sep'></span><span>更新于 <span class='num'>12-05</span></span></div>
+            </div>
+            <div class='lib-actions'>
+              <span class='icon-btn' title='打开下载目录'><svg class='ic'><use href='#i-folder'/></svg></span>
+              <span class='icon-btn' title='导出 CBZ'><svg class='ic'><use href='#i-zip'/></svg></span>
+              <span class='icon-btn' title='导出 PDF'><svg class='ic'><use href='#i-pdf'/></svg></span>
+            </div>
+          </div>
+
+          <div class='lib-row'>
+            <span class='checksq'></span>
+            <div class='cover cover--6 cover--sm'>
+              <span class='cover__no'>JM·4838</span>
+              <span class='cover__txt'>潮汐档案</span>
+            </div>
+            <div class='lib-main'>
+              <div class='lib-name-row'><span class='lib-name'>潮汐档案</span><span class='tag'>悬疑</span><span class='tag'>科幻</span></div>
+              <div class='lib-author'>七濑遥<span class='dot-sep'></span>JM <span class='num'>483804</span></div>
+              <div class='lib-meta'><span><span class='num'>30</span> 话</span><span class='dot-sep'></span><span><span class='num'>336</span> 张图</span><span class='dot-sep'></span><span><span class='num'>246 MB</span></span><span class='dot-sep'></span><span>更新于 <span class='num'>12-03</span></span></div>
+            </div>
+            <div class='lib-actions'>
+              <span class='icon-btn' title='打开下载目录'><svg class='ic'><use href='#i-folder'/></svg></span>
+              <span class='icon-btn' title='导出 CBZ'><svg class='ic'><use href='#i-zip'/></svg></span>
+              <span class='icon-btn' title='导出 PDF'><svg class='ic'><use href='#i-pdf'/></svg></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 右：收藏夹 ============ -->
+      <section class='panel panel--queue'>
+        <div class='queue-head'>
+          <div class='queue-title-row'>
+            <span class='queue-title'>收藏夹</span>
+            <span class='count-pill'>36</span>
+            <span class='queue-sub'>最近收藏 · 4 个收藏夹</span>
+            <div class='queue-actions'>
+              <span class='ic-btn' title='刷新收藏夹'><svg class='ic'><use href='#i-refresh'/></svg></span>
+              <span class='ic-btn' title='同步收藏夹'><svg class='ic'><use href='#i-cloud'/></svg></span>
+              <span class='ic-btn' title='更多'><svg class='ic'><use href='#i-more'/></svg></span>
+            </div>
+          </div>
+          <div class='seg'>
+            <span class='seg__item is-active'>全部 <span class='seg__num'>36</span></span>
+            <span class='seg__item'>稍后读 <span class='seg__num'>12</span></span>
+            <span class='seg__item'>精选 <span class='seg__num'>8</span></span>
+            <span class='seg__item'>已归档 <span class='seg__num'>16</span></span>
+          </div>
+        </div>
+
+        <div style='display:flex;align-items:center;gap:8px;margin:10px 16px 0'>
+          <span class='select-btn'>排序：收藏时间 <svg class='ic'><use href='#i-chev'/></svg></span>
+          <span class='select-btn'>来源：全部 <svg class='ic'><use href='#i-chev'/></svg></span>
+          <span class='btn btn--soft btn--sm' style='margin-left:auto'><svg class='ic'><use href='#i-refresh'/></svg>同步收藏夹</span>
+        </div>
+
+        <div class='queue-list'>
+          <div class='lib-row'>
+            <div class='mini-cover mini-cover--1'>星</div>
+            <div class='lib-main'>
+              <div class='lib-name-row'><span class='lib-name'>星海拾遗：失落的观测站</span><span class='tag tag--success'>已下载</span></div>
+              <div class='lib-author'>白河千夏<span class='dot-sep'></span>科幻 · 悬疑</div>
+              <div class='lib-meta'><span>JM <span class='num'>482103</span></span><span class='dot-sep'></span><span>收藏于 <span class='num'>11-28</span></span><span class='dot-sep'></span><span><span class='num'>84</span> 话</span></div>
+            </div>
+            <div class='lib-actions'>
+              <span class='icon-btn' title='查看章节'><svg class='ic'><use href='#i-book'/></svg></span>
+              <span class='icon-btn' title='打开下载目录'><svg class='ic'><use href='#i-folder'/></svg></span>
+            </div>
+          </div>
+
+          <div class='lib-row'>
+            <div class='mini-cover mini-cover--2'>雨</div>
+            <div class='lib-main'>
+              <div class='lib-name-row'><span class='lib-name'>雨夜列车与第七站台</span></div>
+              <div class='lib-author'>橘海月<span class='dot-sep'></span>悬疑 · 都市</div>
+              <div class='lib-meta'><span>JM <span class='num'>482961</span></span><span class='dot-sep'></span><span>收藏于 <span class='num'>11-21</span></span><span class='dot-sep'></span><span><span class='num'>61</span> 话</span></div>
+            </div>
+            <div class='lib-actions'>
+              <span class='icon-btn' title='查看章节'><svg class='ic'><use href='#i-book'/></svg></span>
+              <span class='icon-btn icon-btn--brand' title='一键下载'><svg class='ic'><use href='#i-download'/></svg></span>
+            </div>
+          </div>
+
+          <div class='lib-row'>
+            <div class='mini-cover mini-cover--3'>夏</div>
+            <div class='lib-main'>
+              <div class='lib-name-row'><span class='lib-name'>夏日回声 限定短篇集</span></div>
+              <div class='lib-author'>小野寺凛<span class='dot-sep'></span>青春 · 治愈</div>
+              <div class='lib-meta'><span>JM <span class='num'>483207</span></span><span class='dot-sep'></span><span>收藏于 <span class='num'>11-16</span></span><span class='dot-sep'></span><span><span class='num'>24</span> 话</span></div>
+            </div>
+            <div class='lib-actions'>
+              <span class='icon-btn' title='查看章节'><svg class='ic'><use href='#i-book'/></svg></span>
+              <span class='icon-btn icon-btn--brand' title='一键下载'><svg class='ic'><use href='#i-download'/></svg></span>
+            </div>
+          </div>
+
+          <div class='lib-row'>
+            <div class='mini-cover mini-cover--4'>深</div>
+            <div class='lib-main'>
+              <div class='lib-name-row'><span class='lib-name'>深绿回廊</span><span class='tag tag--success'>已下载</span></div>
+              <div class='lib-author'>黑川灯<span class='dot-sep'></span>奇幻 · 冒险</div>
+              <div class='lib-meta'><span>JM <span class='num'>483450</span></span><span class='dot-sep'></span><span>收藏于 <span class='num'>11-09</span></span><span class='dot-sep'></span><span><span class='num'>37</span> 话</span></div>
+            </div>
+            <div class='lib-actions'>
+              <span class='icon-btn' title='查看章节'><svg class='ic'><use href='#i-book'/></svg></span>
+              <span class='icon-btn' title='打开下载目录'><svg class='ic'><use href='#i-folder'/></svg></span>
+            </div>
+          </div>
+
+          <div class='lib-row'>
+            <div class='mini-cover mini-cover--5'>蓝</div>
+            <div class='lib-main'>
+              <div class='lib-name-row'><span class='lib-name'>蓝调星图</span></div>
+              <div class='lib-author'>眠山<span class='dot-sep'></span>科幻 · 恋爱</div>
+              <div class='lib-meta'><span>JM <span class='num'>483612</span></span><span class='dot-sep'></span><span>收藏于 <span class='num'>11-02</span></span><span class='dot-sep'></span><span><span class='num'>46</span> 话</span></div>
+            </div>
+            <div class='lib-actions'>
+              <span class='icon-btn' title='查看章节'><svg class='ic'><use href='#i-book'/></svg></span>
+              <span class='icon-btn icon-btn--brand' title='一键下载'><svg class='ic'><use href='#i-download'/></svg></span>
+            </div>
+          </div>
+
+          <div class='lib-row'>
+            <div class='mini-cover mini-cover--6'>潮</div>
+            <div class='lib-main'>
+              <div class='lib-name-row'><span class='lib-name'>潮汐档案</span></div>
+              <div class='lib-author'>七濑遥<span class='dot-sep'></span>悬疑 · 科幻</div>
+              <div class='lib-meta'><span>JM <span class='num'>483804</span></span><span class='dot-sep'></span><span>收藏于 <span class='num'>10-26</span></span><span class='dot-sep'></span><span><span class='num'>30</span> 话</span></div>
+            </div>
+            <div class='lib-actions'>
+              <span class='icon-btn' title='查看章节'><svg class='ic'><use href='#i-book'/></svg></span>
+              <span class='icon-btn icon-btn--brand' title='一键下载'><svg class='ic'><use href='#i-download'/></svg></span>
+            </div>
+          </div>
+
+          <div class='lib-row'>
+            <div class='mini-cover mini-cover--2'>雾</div>
+            <div class='lib-main'>
+              <div class='lib-name-row'><span class='lib-name'>雾中信号塔</span></div>
+              <div class='lib-author'>橘海月<span class='dot-sep'></span>悬疑 · 奇幻</div>
+              <div class='lib-meta'><span>JM <span class='num'>484220</span></span><span class='dot-sep'></span><span>收藏于 <span class='num'>10-18</span></span><span class='dot-sep'></span><span><span class='num'>42</span> 话</span></div>
+            </div>
+            <div class='lib-actions'>
+              <span class='icon-btn' title='查看章节'><svg class='ic'><use href='#i-book'/></svg></span>
+              <span class='icon-btn icon-btn--brand' title='一键下载'><svg class='ic'><use href='#i-download'/></svg></span>
+            </div>
+          </div>
+        </div>
+
+        <div class='queue-foot'>
+          <div class='hint'>收藏夹变更会在下次同步时写入本地清单</div>
+          <span class='hint'>上次同步 <span class='num'>2 分钟前</span></span>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <footer class='board-foot'>
+    <span>JM Downloader · Visual Upgrade Concept · 2026</span>
+    <span>Artboard 03 / 04 · 1600 × 1000 · 方向 A</span>
+  </footer>
+</div>
+</body>
+</html>

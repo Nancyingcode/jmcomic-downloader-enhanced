@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { onMounted, ref, computed, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { GetWeeklyInfoRespData, commands } from '../bindings.ts'
-import { NSelect, NTabPane, NTabs, SelectProps } from 'naive-ui'
+import { NSelect, SelectProps } from 'naive-ui'
 import ComicCard from '../components/ComicCard.vue'
 import { useStore } from '../store.ts'
 
@@ -52,34 +52,48 @@ async function getWeekly() {
 </script>
 
 <template>
-  <div v-if="weeklyInfo !== undefined" class="h-full flex flex-col">
-    <n-select
-      v-if="categoryOptions !== undefined"
-      class="flex box-border px-2 pt-2"
-      v-model:value="selectedCategoryId"
-      :options="categoryOptions"
-      :show-checkmark="false"
-      size="small" />
-    <n-tabs class="h-full overflow-auto mb-2" v-model:value="currentWeeklyTypeId" type="line" size="small">
-      <n-tab-pane
-        class="h-full overflow-auto"
-        v-for="weeklyType in weeklyInfo.type"
-        :key="weeklyType.id"
-        :name="weeklyType.id"
-        :tab="weeklyType.title">
-        <div v-if="store.getWeeklyResult !== undefined" class="flex flex-col gap-row-2 overflow-auto box-border px-2">
-          <ComicCard
-            v-for="comicInWeekly in store.getWeeklyResult.list"
-            :key="comicInWeekly.id"
-            :comic-id="comicInWeekly.id"
-            :comic-title="comicInWeekly.name"
-            :comic-author="comicInWeekly.author"
-            :comic-category="comicInWeekly.category"
-            :comic-category-sub="comicInWeekly.category_sub"
-            :comic-downloaded="comicInWeekly.is_downloaded"
-            :comic-download-dir="comicInWeekly.comic_download_dir" />
+  <div class="pane-col">
+    <header class="ui-pane-head">
+      <div class="ui-pane-head__top">
+        <div>
+          <div class="ui-eyebrow">WEEKLY · 每周必看</div>
+          <h2 class="ui-pane-title">每周必看</h2>
         </div>
-      </n-tab-pane>
-    </n-tabs>
+        <n-select
+          v-if="categoryOptions !== undefined"
+          class="weekly-select"
+          size="medium"
+          v-model:value="selectedCategoryId"
+          :options="categoryOptions"
+          :show-checkmark="false" />
+      </div>
+      <div v-if="weeklyInfo !== undefined" class="ui-seg ui-seg--inline weekly-seg">
+        <button
+          v-for="weeklyType in weeklyInfo.type"
+          :key="weeklyType.id"
+          type="button"
+          class="ui-seg__item"
+          :class="{ 'is-active': currentWeeklyTypeId === weeklyType.id }"
+          @click="currentWeeklyTypeId = weeklyType.id">
+          {{ weeklyType.title }}
+        </button>
+      </div>
+    </header>
+
+    <div v-if="store.getWeeklyResult !== undefined" class="comic-grid">
+      <ComicCard
+        v-for="comicInWeekly in store.getWeeklyResult.list"
+        :key="comicInWeekly.id"
+        :comic-id="comicInWeekly.id"
+        :comic-title="comicInWeekly.name"
+        :comic-author="comicInWeekly.author"
+        :comic-category="comicInWeekly.category"
+        :comic-category-sub="comicInWeekly.category_sub"
+        :comic-downloaded="comicInWeekly.is_downloaded"
+        :comic-download-dir="comicInWeekly.comic_download_dir" />
+    </div>
+    <div v-else class="ui-empty">
+      <span>正在加载每周必看…</span>
+    </div>
   </div>
 </template>

@@ -10,6 +10,23 @@
 
 **如果本项目对你有帮助，欢迎点个 Star⭐ 支持！你的支持是我持续更新维护的动力🙏**
 
+# ✨ enhanced 分支说明
+
+本仓库是 [lanyeeee/jmcomic-downloader](https://github.com/lanyeeee/jmcomic-downloader) 的个人 Fork：`main` 只跟随上游同步，个人定制集中在 `enhanced` 分支。
+
+`enhanced` 相对上游的主要改动：
+
+- **视觉升级（暖纸阅览室）**：顶栏导航 + 左右双面板（内容区 / 任务中心），统一设计 Token（`src/styles/tokens.css`、`ui.css`、`queue.css`、`panes.css`），重做顶栏、搜索/收藏/每周/库存/章节五个页面、漫画卡、任务卡与导出队列、章节四态勾选；保留框选、右键菜单与双击暂停/继续。设计与视觉稿见 [docs/visual-upgrade/README.md](docs/visual-upgrade/README.md)。
+- **收藏夹**：支持自动重新登录；登录后顶栏显示用户菜单与登出入口；弃用的「更新漫画」说明收进更多菜单。
+- **本地库存**：修复重复版本；加载完成前显示加载态；列表行区分框选态与勾选态。
+- **发布构建**：启用 `custom-protocol` 特性内嵌前端资源（`cargo build --release --features custom-protocol` 或 `pnpm tauri build`），缺少该特性时界面会连接 `devUrl` 报错。
+
+视觉升级高保真视觉稿（方向 A，1600×1000 / 1600×1400）：
+
+![主界面 · 搜索与下载队列](docs/visual-upgrade/visuals/01-main-search.png)
+
+其余视觉稿（章节详情 · 导出队列、本地库存 · 收藏夹、视觉规范板）与重新出图命令见 [docs/visual-upgrade/README.md](docs/visual-upgrade/README.md)。
+
 # 🖥️ 图形界面
 
 ![image](https://github.com/user-attachments/assets/2ec6e5f9-a211-4325-8671-0a15f4bcba6c)

@@ -1,11 +1,10 @@
 <script setup lang="tsx">
 import { commands, events } from '../../../bindings.ts'
 import { computed, defineComponent, nextTick, onMounted, onUnmounted, PropType, ref, watchEffect } from 'vue'
-import { DropdownOption, NDropdown, NIcon, NProgress } from 'naive-ui'
-import { PhChecks, PhCircleNotch, PhFolderOpen, PhTrash } from '@phosphor-icons/vue'
+import { DropdownOption, NDropdown } from 'naive-ui'
+import { PhCheck, PhChecks, PhCircleNotch, PhFolderOpen, PhTrash } from '@phosphor-icons/vue'
 import { PartialSelectionOptions, SelectionArea, SelectionEvent } from '@viselect/vue'
 import { useStore } from '../../../store.ts'
-import IconButton from '../../../components/IconButton.vue'
 
 type ProgressState = 'Processing' | 'Error' | 'End'
 
@@ -34,13 +33,14 @@ const { dropdownX, dropdownY, dropdownShowing, dropdownOptions, showDropdown } =
 const progresses = ref<Map<string, ProgressData>>(new Map())
 
 watchEffect(() => {
-  // 保证selectedIds中的uuid在progresses中存在
+  // 保证 selectedIds 中的 uuid 在 progresses 中存在；同时同步数量给任务中心分段计数
   const uuids = new Set(progresses.value.keys())
   for (const uuid of selectedIds.value) {
     if (!uuids.has(uuid)) {
       selectedIds.value.delete(uuid)
     }
   }
+  store.exportProgressCount = progresses.value.size
 })
 
 async function syncPickedAndDownloadedComic(comicId: number) {
@@ -237,6 +237,10 @@ function unselectAll({ event, selection }: SelectionEvent) {
   }
 }
 
+function deleteSelected() {
+  selectedIds.value.forEach((uuid) => progresses.value.delete(uuid))
+}
+
 function useDropdown() {
   const dropdownX = ref<number>(0)
   const dropdownY = ref<number>(0)
@@ -245,11 +249,7 @@ function useDropdown() {
     {
       label: '全选',
       key: 'check-all',
-      icon: () => (
-        <NIcon size="20">
-          <PhChecks />
-        </NIcon>
-      ),
+      icon: () => <PhChecks size={18} />,
       props: {
         onClick: () => {
           progresses.value.forEach((p, uuid) => {
@@ -264,14 +264,10 @@ function useDropdown() {
     {
       label: '删除',
       key: 'delete',
-      icon: () => (
-        <NIcon size="20">
-          <PhTrash />
-        </NIcon>
-      ),
+      icon: () => <PhTrash size={18} />,
       props: {
         onClick: () => {
-          selectedIds.value.forEach((uuid) => progresses.value.delete(uuid))
+          deleteSelected()
           dropdownShowing.value = false
         },
       },
@@ -308,9 +304,38 @@ const ExportProgress = defineComponent({
     },
   },
   setup(props) {
-    const progressSelectable = computed(() => props.p.state !== 'Processing')
-    const selectableClass = computed(() => {
-      return ['selectable', selectedIds.value.has(props.uuid) ? 'selected shadow-md' : 'hover:bg-gray-1']
+    const selected = computed(() => selectedIds.value.has(props.uuid))
+    const selectable = computed(() => props.p.state !== 'Processing')
+    const isProcessing = computed(() => props.p.state === 'Processing')
+    const isError = computed(() => props.p.state === 'Error')
+    const isEnd = computed(() => props.p.state === 'End')
+
+    const pillClass = computed(() => {
+      if (isEnd.value) return 'ui-pill--success'
+      if (isError.value) return 'ui-pill--danger'
+      return 'ui-pill--orange'
+    })
+    const pillText = computed(() => {
+      if (isEnd.value) return '已完成'
+      if (isError.value) return '失败'
+      return '导出中'
+    })
+    const barClass = computed(() => {
+      if (isEnd.value) return 'ui-bar--done'
+      if (isError.value) return 'ui-bar--failed'
+      return ''
+    })
+    const pctText = computed(() => {
+      if (isError.value) return '—'
+      if (isEnd.value) return '100%'
+      const pct = Number.isFinite(props.p.percentage) ? Math.round(props.p.percentage) : 0
+      return `${Math.min(100, Math.max(0, pct))}%`
+    })
+    const barWidth = computed(() => {
+      if (isError.value) return `${Math.min(100, Math.max(0, props.p.percentage || 0))}%`
+      if (isEnd.value) return '100%'
+      const pct = Number.isFinite(props.p.percentage) ? props.p.percentage : 0
+      return `${Math.min(100, Math.max(0, pct))}%`
     })
 
     function onContextMenu() {
@@ -319,6 +344,10 @@ const ExportProgress = defineComponent({
       }
       selectedIds.value.clear()
       selectedIds.value.add(props.p.uuid)
+    }
+
+    function removeEntry() {
+      progresses.value.delete(props.uuid)
     }
 
     async function showChapterExportDirInFileManager() {
@@ -336,39 +365,53 @@ const ExportProgress = defineComponent({
       <div
         data-key={props.uuid}
         class={[
-          'flex flex-col border border-solid rounded-md border-gray-2 p-1 mb-2',
-          progressSelectable.value && selectableClass.value,
+          'task',
+          isEnd.value ? 'task--done' : isError.value ? 'task--failed' : 'task--downloading',
+          selectable.value && 'selectable',
+          selected.value && 'is-selected',
         ]}
-        onContextmenu={progressSelectable.value ? onContextMenu : undefined}>
-        <div class="text-ellipsis whitespace-nowrap overflow-hidden" title={props.p.comicTitle}>
-          {props.p.comicTitle}
-        </div>
-
-        {props.p.state === 'Processing' && (
-          <div class="flex">
-            <NIcon class="text-blue-5 mr-2" size={20}>
-              <PhCircleNotch class="animate-spin" />
-            </NIcon>
-            <NProgress class="text-blue-5" percentage={props.p.percentage} processing>
-              {props.p.indicator}
-            </NProgress>
+        onContextmenu={selectable.value ? onContextMenu : undefined}>
+        {selected.value && (
+          <span class="task__pick">
+            <PhCheck size={10} weight="bold" />
+          </span>
+        )}
+        <span class="exp-badge" data-type={props.p.exportType}>
+          {props.p.exportType === 'pdf' ? 'PDF' : 'CBZ'}
+        </span>
+        <div class="task__main">
+          <div class="task__row1">
+            <span class="task__title" title={props.p.comicTitle}>
+              {props.p.comicTitle}
+            </span>
+            <span class={['ui-pill', pillClass.value]}>
+              {isProcessing.value && <PhCircleNotch size={10} />}
+              {isEnd.value && <PhCheck size={10} weight="bold" />}
+              {pillText.value}
+            </span>
           </div>
-        )}
-        {props.p.state === 'Error' && (
-          <NProgress class="text-red-5" status="error" percentage={props.p.percentage}>
-            {props.p.indicator}
-          </NProgress>
-        )}
-        {props.p.state === 'End' && (
-          <div class="text-green-5 flex items-center ml-auto">
+          <div class="task__progress-row">
+            <div class={['ui-bar', barClass.value]}>
+              <div class="ui-bar__fill" style={{ width: barWidth.value }} />
+            </div>
+            <span class="ui-pct">{pctText.value}</span>
+          </div>
+          <div class="task__meta">
             <span>{props.p.indicator}</span>
           </div>
-        )}
-        {props.p.chapterExportDir !== undefined && (
-          <IconButton class="ml-auto" title="打开导出目录" onClick={showChapterExportDirInFileManager}>
-            <PhFolderOpen size={24} />
-          </IconButton>
-        )}
+        </div>
+        <div class="task__actions" onClick={(e: MouseEvent) => e.stopPropagation()}>
+          {props.p.chapterExportDir !== undefined && (
+            <button type="button" class="mini-ic mini-ic--brand" title="打开导出目录" onClick={showChapterExportDirInFileManager}>
+              <PhFolderOpen size={13} />
+            </button>
+          )}
+          {selectable.value && (
+            <button type="button" class="mini-ic" title="移除记录" onClick={removeEntry}>
+              <PhTrash size={13} />
+            </button>
+          )}
+        </div>
       </div>
     )
   },
@@ -376,16 +419,32 @@ const ExportProgress = defineComponent({
 </script>
 
 <template>
-  <div class="h-full export-progresses-selection-container px-2" @contextmenu="showDropdown">
+  <div class="queue-pane" @contextmenu="showDropdown">
     <SelectionArea :options="selectionOptions" @move="updateSelectedIds" @start="unselectAll" />
-    <div class="flex flex-col">
-      <div class="flex">
-        <span class="ml-auto animate-pulse text-red">左键拖动进行框选，右键打开菜单</span>
+    <div class="export-progresses-selection-container">
+      <div v-if="progresses.size === 0" class="ui-empty">
+        <span>没有导出任务</span>
+        <span class="ui-hint">在章节详情或本地库存中发起 CBZ / PDF 导出</span>
       </div>
-
-      <ExportProgress v-for="[uuid, p] in progresses" :key="uuid" :p="p" :uuid="uuid" />
+      <ExportProgress v-for="[uuid, p] in progresses" :key="uuid" :uuid="uuid" :p="p" />
     </div>
-
+    <div v-if="selectedIds.size > 0" class="bulkbar">
+      <div class="bulkbar__count">
+        <span class="dotcheck"><PhCheck :size="10" weight="bold" /></span>
+        已选 <span class="num">{{ selectedIds.size }}</span> 项
+      </div>
+      <div class="bulkbar__actions">
+        <button type="button" class="ui-btn ui-btn--danger ui-btn--sm" @click="deleteSelected">
+          <PhTrash :size="13" />删除
+        </button>
+      </div>
+    </div>
+    <div class="queue-hint">
+      <span class="ui-hint">
+        <span class="ui-kbd">拖动</span><span class="ui-kbd">右键</span>框选 · 右键菜单
+      </span>
+      <span class="ui-hint">{{ progresses.size }} 个导出任务</span>
+    </div>
     <n-dropdown
       placement="bottom-start"
       trigger="manual"
@@ -396,13 +455,3 @@ const ExportProgress = defineComponent({
       :on-clickoutside="() => (dropdownShowing = false)" />
   </div>
 </template>
-
-<style scoped>
-.export-progresses-selection-container {
-  @apply select-none overflow-auto;
-}
-
-.export-progresses-selection-container .selected {
-  @apply bg-[rgb(204,232,255)];
-}
-</style>

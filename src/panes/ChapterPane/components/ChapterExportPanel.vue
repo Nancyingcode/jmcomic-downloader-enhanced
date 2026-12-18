@@ -1,13 +1,12 @@
 <script setup lang="tsx">
 import { PartialSelectionOptions, SelectionArea, SelectionEvent } from '@viselect/vue'
 import { computed, defineComponent, nextTick, PropType, ref, watch, watchEffect, useTemplateRef } from 'vue'
-import { ChapterInfo, commands, DownloadTaskState } from '../../../bindings.ts'
+import { ChapterInfo, commands } from '../../../bindings.ts'
 import { useStore } from '../../../store.ts'
-import { DropdownOption, NButton, NCheckbox, NDropdown, NIcon, NPopover, NRadioButton, NRadioGroup } from 'naive-ui'
+import { DropdownOption, NDropdown } from 'naive-ui'
 import { ChapterPaneMode } from '../ChapterPane.vue'
-import { PhPalette } from '@phosphor-icons/vue'
-
-type State = DownloadTaskState | 'Idle'
+import { SelectionAreaApi } from '../../../types.ts'
+import { PhArrowClockwise, PhCheck, PhFilePdf, PhFileZip } from '@phosphor-icons/vue'
 
 const store = useStore()
 
@@ -28,7 +27,7 @@ const chapterInfos = computed<ChapterInfo[]>(() => store.pickedComic?.chapterInf
 const checkedIds = ref<Set<number>>(new Set())
 const selectedIds = ref<Set<number>>(new Set())
 const exportingChapterIds = ref<Set<number>>(new Set())
-const selectionAreaRef = useTemplateRef('selectionAreaRef')
+const selectionAreaRef = useTemplateRef<SelectionAreaApi>('selectionAreaRef')
 
 function clearCheckedAndSelected() {
   checkedIds.value.clear()
@@ -198,12 +197,8 @@ async function exportCbz() {
   exportingChapterIds.value.clear()
 }
 
-function getChapterState(chapter: ChapterInfo): State {
-  return store.progresses.get(chapter.chapterId)?.state ?? 'Idle'
-}
-
 function isDownloadingChapter(chapter: ChapterInfo) {
-  const state = getChapterState(chapter)
+  const state = store.progresses.get(chapter.chapterId)?.state
   return state === 'Pending' || state === 'Downloading' || state === 'Paused'
 }
 
@@ -219,8 +214,8 @@ function isChapterSelectable(chapter: ChapterInfo) {
   return !isDownloadingChapter(chapter) && isDownloadedChapter(chapter) && !isExportingChapter(chapter)
 }
 
-const ChapterCheckbox = defineComponent({
-  name: 'ChapterCheckbox',
+const ChapterItem = defineComponent({
+  name: 'ExportChapterItem',
   props: {
     chapter: {
       type: Object as PropType<ChapterInfo>,
@@ -228,81 +223,135 @@ const ChapterCheckbox = defineComponent({
     },
   },
   setup(props) {
+    const chapterId = computed(() => props.chapter.chapterId)
+    const progress = computed(() => store.progresses.get(chapterId.value))
+    const downloading = computed(() => isDownloadingChapter(props.chapter))
+    const exporting = computed(() => isExportingChapter(props.chapter))
+    const downloaded = computed(() => isDownloadedChapter(props.chapter))
+    const pdfOnly = computed(() => props.chapter.isPdfExported && !props.chapter.isCbzExported)
+    const cbzOnly = computed(() => props.chapter.isCbzExported && !props.chapter.isPdfExported)
+    const both = computed(() => props.chapter.isPdfExported && props.chapter.isCbzExported)
+    const selectable = computed(() => isChapterSelectable(props.chapter))
+    const checked = computed(() => checkedIds.value.has(chapterId.value))
+    const selected = computed(() => selectedIds.value.has(chapterId.value))
+
+    function toggle() {
+      if (!selectable.value) {
+        return
+      }
+      if (checkedIds.value.has(chapterId.value)) {
+        checkedIds.value.delete(chapterId.value)
+      } else {
+        checkedIds.value.add(chapterId.value)
+      }
+    }
+
+    const statusText = computed(() => {
+      if (exporting.value) return '导出中…'
+      if (downloading.value) {
+        const p = progress.value
+        if (p !== undefined && p.state === 'Downloading' && Number.isFinite(p.percentage)) {
+          return `下载中 ${Math.round(p.percentage)}%`
+        }
+        return '下载中'
+      }
+      if (!downloaded.value) return '未下载'
+      if (checked.value) return '待导出'
+      if (both.value) return '已导出 PDF+CBZ'
+      if (pdfOnly.value) return '曾导出 PDF'
+      if (cbzOnly.value) return '曾导出 CBZ'
+      return '可导出'
+    })
+
     return () => (
-      <NCheckbox
-        data-key={props.chapter.chapterId}
+      <div
+        data-key={chapterId.value}
         class={[
-          'hover:bg-gray-200!',
-          {
-            selectable: isChapterSelectable(props.chapter),
-            selected: selectedIds.value.has(props.chapter.chapterId),
-            downloading: isDownloadingChapter(props.chapter),
-            pdfExported: props.chapter.isPdfExported && !props.chapter.isCbzExported,
-            cbzExported: props.chapter.isCbzExported && !props.chapter.isPdfExported,
-            exportedBoth: props.chapter.isPdfExported && props.chapter.isCbzExported,
-          },
+          'chap',
+          selectable.value && 'selectable',
+          (downloading.value || exporting.value) && 'chap--downloading',
+          !downloaded.value && !downloading.value && 'chap--disabled',
+          downloaded.value && pdfOnly.value && 'chap--pdf',
+          downloaded.value && cbzOnly.value && 'chap--cbz',
+          downloaded.value && both.value && 'chap--both',
+          checked.value && 'chap--checked',
+          selected.value && 'chap--selected',
         ]}
-        checked={checkedIds.value.has(props.chapter.chapterId)}
-        onUpdate:checked={(checked: boolean) => {
-          if (checked) {
-            checkedIds.value.add(props.chapter.chapterId)
-          } else {
-            checkedIds.value.delete(props.chapter.chapterId)
-          }
-        }}
-        label={props.chapter.chapterTitle}
-        disabled={!isChapterSelectable(props.chapter)}
-      />
+        onClick={toggle}>
+        <span class="chap__check">
+          <PhCheck size={11} weight="bold" />
+        </span>
+        <span class="chap__title" title={props.chapter.chapterTitle}>
+          {props.chapter.chapterTitle}
+        </span>
+        <span class="chap__status">{statusText.value}</span>
+      </div>
     )
   },
 })
 </script>
 
 <template>
-  <div v-if="store.pickedComic !== undefined" class="flex-1 flex flex-col overflow-auto">
-    <div class="flex items-center select-none pt-2 gap-1 px-2">
-      <n-radio-group v-model:value="chapterPaneMode" size="small">
-        <n-radio-button value="download">下载</n-radio-button>
-        <n-radio-button value="export">导出</n-radio-button>
-      </n-radio-group>
-      <n-popover placement="bottom" trigger="hover" raw>
-        <template #trigger>
-          <n-icon class="ml-1 cursor-help" size="22"><PhPalette /></n-icon>
-        </template>
-        <div class="flex flex-col gap-1 text-xs leading-5 bg-white p-2 rounded-lg">
-          <div class="flex items-center gap-2">
-            <span class="h-3.5 w-3.5 shrink-0 rounded border border-solid border-orange bg-orange-1" />
-            <span>仅 曾导出过PDF</span>
-          </div>
-          <div class="flex items-center gap-2">
-            <span class="h-3.5 w-3.5 shrink-0 rounded border border-solid border-fuchsia bg-fuchsia-1" />
-            <span>仅 曾导出过CBZ</span>
-          </div>
-          <div class="flex items-center gap-2">
-            <span class="h-3.5 w-3.5 shrink-0 rounded border border-solid border-indigo bg-indigo-2" />
-            <span>曾导出过PDF+CBZ</span>
-          </div>
-        </div>
-      </n-popover>
-      <n-button
-        class="ml-auto"
-        size="small"
-        :loading="props.reloading"
-        :disabled="props.reloading"
-        @click="props.reload">
-        刷新
-      </n-button>
-      <n-button size="small" type="primary" @click="exportCbz">导出cbz</n-button>
-      <n-button size="small" type="primary" @click="exportPdf">导出pdf</n-button>
+  <div v-if="store.pickedComic !== undefined" class="chapter-panel">
+    <div class="chapter-toolbar">
+      <div class="ui-seg ui-seg--inline">
+        <button
+          type="button"
+          class="ui-seg__item"
+          :class="{ 'is-active': chapterPaneMode === 'download' }"
+          @click="chapterPaneMode = 'download'">
+          下载
+        </button>
+        <button
+          type="button"
+          class="ui-seg__item"
+          :class="{ 'is-active': chapterPaneMode === 'export' }"
+          @click="chapterPaneMode = 'export'">
+          导出
+        </button>
+      </div>
+      <div class="chapter-toolbar__right">
+        <button type="button" class="ui-btn ui-btn--secondary ui-btn--sm" :disabled="props.reloading" @click="props.reload">
+          <PhArrowClockwise :size="14" :class="{ 'animate-spin': props.reloading }" />刷新
+        </button>
+        <button type="button" class="ui-btn ui-btn--soft ui-btn--sm" :disabled="checkedIds.size === 0" @click="exportCbz">
+          <PhFileZip :size="14" />导出 CBZ
+        </button>
+        <button type="button" class="ui-btn ui-btn--primary ui-btn--sm" :disabled="checkedIds.size === 0" @click="exportPdf">
+          <PhFilePdf :size="14" />导出 PDF
+        </button>
+      </div>
+    </div>
+
+    <div class="chapter-list-head">
+      <div class="section-title">
+        章节列表 <span class="num">{{ chapterInfos.length }} CHAPTERS</span>
+      </div>
+      <div class="section-meta">
+        <span v-if="checkedIds.size > 0" class="picked-chip">
+          <PhCheck :size="11" weight="bold" />已勾选 <span class="num">{{ checkedIds.size }}</span> 话
+        </span>
+      </div>
     </div>
 
     <SelectionArea ref="selectionAreaRef" :options="selectionOptions" @move="updateSelectedIds" @start="unselectAll" />
 
-    <div
-      class="chapter-export-pane-selection-container box-border p-2 overflow-auto h-full"
-      @contextmenu="showDropdown">
-      <div class="grid grid-cols-3 gap-1.5 w-full">
-        <ChapterCheckbox v-for="chapter in chapterInfos" :key="chapter.chapterId" :chapter="chapter" />
+    <div class="chapter-export-pane-selection-container" @contextmenu="showDropdown">
+      <div class="chapter-grid">
+        <ChapterItem v-for="chapter in chapterInfos" :key="chapter.chapterId" :chapter="chapter" />
+      </div>
+    </div>
+
+    <div class="chap-foot">
+      <div class="legend">
+        <span class="legend__item"><span class="legend__dot legend__dot--pdf"></span>仅曾导出 PDF</span>
+        <span class="legend__item"><span class="legend__dot legend__dot--cbz"></span>仅曾导出 CBZ</span>
+        <span class="legend__item"><span class="legend__dot legend__dot--both"></span>曾导出 PDF+CBZ</span>
+      </div>
+      <div class="chap-foot__right">
+        <span class="ui-hint">
+          <span class="ui-kbd">拖动</span><span class="ui-kbd">右键</span>勾选已下载章节后导出
+        </span>
       </div>
     </div>
 
@@ -316,37 +365,3 @@ const ChapterCheckbox = defineComponent({
       :on-clickoutside="() => (dropdownShowing = false)" />
   </div>
 </template>
-
-<style scoped>
-.chapter-export-pane-selection-container {
-  @apply select-none overflow-auto;
-}
-
-.chapter-export-pane-selection-container .pdfExported {
-  @apply bg-orange-1;
-}
-
-.chapter-export-pane-selection-container .cbzExported {
-  @apply bg-fuchsia-1;
-}
-
-.chapter-export-pane-selection-container .exportedBoth {
-  @apply bg-indigo-2;
-}
-
-.chapter-export-pane-selection-container .selected {
-  @apply bg-[rgb(204,232,255)] !important;
-}
-
-.chapter-export-pane-selection-container .downloading {
-  @apply bg-[rgba(114,46,209,0.16)];
-}
-
-:deep(.n-checkbox__label) {
-  @apply overflow-hidden whitespace-nowrap text-ellipsis;
-}
-
-:global(.selection-area) {
-  @apply bg-[rgba(46,115,252,0.5)];
-}
-</style>

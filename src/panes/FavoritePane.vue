@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { commands, FavoriteSort } from '../bindings.ts'
-import { NButton, NPagination, NSelect, NTooltip, SelectProps, useMessage } from 'naive-ui'
+import { DropdownOption, NDropdown, NSelect, SelectProps, useMessage } from 'naive-ui'
+import { PhArrowsClockwise, PhDotsThree } from '@phosphor-icons/vue'
 import ComicCard from '../components/ComicCard.vue'
+import PanePager from '../components/PanePager.vue'
 import { useStore } from '../store.ts'
 import DownloadAllFavoriteButton from '../components/DownloadAllFavoriteButton.vue'
 
@@ -27,6 +29,10 @@ const favoritePageCount = computed(() => {
   const total = store.getFavoriteResult.total
   return Math.ceil(total / PAGE_SIZE)
 })
+
+const favoriteTotal = computed(() => store.getFavoriteResult?.total ?? 0)
+const favoriteFolderCount = computed(() => store.getFavoriteResult?.folderList.length ?? 0)
+
 const folderOptions = computed<SelectProps['options']>(() => [
   { label: '全部', value: 0 },
   ...(store.getFavoriteResult?.folderList || []).map((folder) => ({
@@ -34,6 +40,12 @@ const folderOptions = computed<SelectProps['options']>(() => [
     value: parseInt(folder.FID),
   })),
 ])
+
+// 原“更新漫画”按钮已弃用，保留说明入口，避免误点
+const moreOptions: DropdownOption[] = [
+  { label: '更新漫画（已弃用）', key: 'deprecated-update', disabled: true },
+  { label: '请改用「本地库存 → 更新库存」', key: 'deprecated-hint', disabled: true },
+]
 
 watch(
   () => store.userProfile,
@@ -48,7 +60,6 @@ watch(
 )
 
 async function getFavourite(folderId: number, page: number, sort: FavoriteSort) {
-  console.log(folderId, page, sort)
   folderIdSelected.value = folderId
   sortSelected.value = sort
   pageSelected.value = page
@@ -72,40 +83,47 @@ async function syncFavoriteFolder() {
 </script>
 
 <template>
-  <div class="h-full flex flex-col gap-2">
-    <div v-if="store.getFavoriteResult !== undefined" class="flex box-border px-2 pt-2">
-      <n-select
-        v-model:value="folderIdSelected"
-        :options="folderOptions"
-        :show-checkmark="false"
-        size="small"
-        @update-value="getFavourite($event, 1, sortSelected)" />
-      <n-select
-        v-model:value="sortSelected"
-        :options="sortOptions"
-        :show-checkmark="false"
-        size="small"
-        @update-value="getFavourite(folderIdSelected, 1, $event)" />
-      <download-all-favorite-button />
-    </div>
+  <div class="pane-col">
+    <header class="ui-pane-head">
+      <div class="ui-pane-head__top">
+        <div>
+          <div class="ui-eyebrow">FAVORITES · 收藏</div>
+          <h2 class="ui-pane-title">收藏夹</h2>
+        </div>
+        <div v-if="store.getFavoriteResult !== undefined" class="ui-pane-meta">
+          共 <strong>{{ favoriteTotal }}</strong> 本 · <strong>{{ favoriteFolderCount }}</strong> 个收藏夹
+        </div>
+      </div>
+      <div v-if="store.getFavoriteResult !== undefined" class="fav-toolbar">
+        <n-select
+          class="fav-select"
+          size="medium"
+          v-model:value="folderIdSelected"
+          :options="folderOptions"
+          :show-checkmark="false"
+          @update:value="getFavourite($event, 1, sortSelected)" />
+        <n-select
+          class="fav-select fav-select--sort"
+          size="medium"
+          v-model:value="sortSelected"
+          :options="sortOptions"
+          :show-checkmark="false"
+          @update:value="getFavourite(folderIdSelected, 1, $event)" />
+        <button type="button" class="ui-btn ui-btn--soft ui-btn--sm" @click="syncFavoriteFolder">
+          <PhArrowsClockwise :size="14" />同步收藏夹
+        </button>
+        <download-all-favorite-button />
+        <n-dropdown trigger="click" placement="bottom-end" :options="moreOptions">
+          <button type="button" class="ui-icon-btn fav-toolbar__more" title="更多">
+            <PhDotsThree :size="16" />
+          </button>
+        </n-dropdown>
+      </div>
+    </header>
 
-    <div v-if="store.getFavoriteResult !== undefined" class="flex box-border px-2 gap-2">
-      <n-tooltip placement="top" trigger="hover">
-        <span>已弃用，请改用</span>
-        <span class="bg-gray-2/30 px-1 rounded">本地库存</span>
-        <span>中的</span>
-        <span class="bg-gray-2/30 px-1 rounded">更新库存</span>
-        <span>按钮</span>
-        <template #trigger>
-          <n-button disabled class="ml-auto" size="small">更新漫画</n-button>
-        </template>
-      </n-tooltip>
-      <n-button size="small" type="primary" secondary @click="syncFavoriteFolder">收藏不对点我</n-button>
-    </div>
-
-    <div v-if="store.getFavoriteResult !== undefined" class="flex flex-col gap-row-2 overflow-auto box-border px-2">
+    <div v-if="store.getFavoriteResult !== undefined" class="comic-grid">
       <ComicCard
-        v-for="comicInFavorite in store.getFavoriteResult?.list"
+        v-for="comicInFavorite in store.getFavoriteResult.list"
         :key="comicInFavorite.id"
         :comic-id="comicInFavorite.id"
         :comic-title="comicInFavorite.name"
@@ -115,11 +133,16 @@ async function syncFavoriteFolder() {
         :comic-downloaded="comicInFavorite.isDownloaded"
         :comic-download-dir="comicInFavorite.comicDownloadDir" />
     </div>
+    <div v-else class="ui-empty">
+      <span>登录后查看收藏夹</span>
+      <span class="ui-hint">在顶栏右上角登录账号</span>
+    </div>
 
-    <n-pagination
-      class="box-border p-2 pt-0 mt-auto"
-      :page-count="favoritePageCount"
+    <PanePager
+      v-if="favoritePageCount > 0"
       :page="pageSelected"
+      :page-count="favoritePageCount"
+      :info="`第 ${pageSelected} / ${favoritePageCount} 页 · 每页 20 条`"
       @update:page="getFavourite(folderIdSelected, $event, sortSelected)" />
   </div>
 </template>

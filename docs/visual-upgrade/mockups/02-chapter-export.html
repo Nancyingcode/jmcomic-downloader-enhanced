@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>02 · 章节详情 — 章节勾选与导出队列</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20.5 20.5l-3.6-3.6"/></symbol>
+  <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6.5 4h11v16l-5.5-3.8L6.5 20z"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="15" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></symbol>
+  <symbol id="i-library" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M6 4h9.5a2.5 2.5 0 0 1 2.5 2.5V20H8.5A2.5 2.5 0 0 1 6 17.5z"/><path d="M6 7.5h12"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 20h14"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2.1 2.1M15.9 15.9L18 18M18 6l-2.1 2.1M8.1 15.9L6 18"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6.5 9.5L12 15l5.5-5.5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.6 4.6L19 6.8"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7.5A2 2 0 0 1 5.5 5.5h3.6l2 2h7.4a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4.5v4.8h-4.8"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 5.5v13M15.5 5.5v13"/></symbol>
+  <symbol id="i-zip" viewBox="0 0 24 24"><path d="M6.5 3.5h7.5l4 4v13h-11.5z"/><path d="M14 3.5v4h4M12 9v1.5M12 12v1.5M12 15v1.5"/></symbol>
+  <symbol id="i-pdf" viewBox="0 0 24 24"><path d="M6.5 3.5h7.5l4 4v13h-11.5z"/><path d="M14 3.5v4h4M9 13.5h6M9 16.5h4"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18.5" cy="12" r="1.2"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4.5 7h7M15 7h4.5M4.5 17h4.5M12.5 17h7"/><circle cx="13.3" cy="7" r="1.8"/><circle cx="10.7" cy="17" r="1.8"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4.5 19.5l1-4L16 5a2.1 2.1 0 0 1 3 3L8.5 18.5z"/><path d="M14 7l3 3"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M14.5 6.5L9 12l5.5 5.5"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M9.5 6.5L15 12l-5.5 5.5"/></symbol>
+</svg>
+
+<div class="board">
+  <header class="board-head">
+    <div>
+      <div class="board-kicker">VISUAL UPGRADE · ARTBOARD 02</div>
+      <h1 class="board-title">章节详情 · 章节勾选与导出队列 <span>方向 A · 暖纸阅览室 / Warm Paper Reading Room</span></h1>
+    </div>
+    <div class="board-meta">
+      <span class="board-tag">桌面窗口 <strong>1600 × 1000</strong></span>
+      <span class="board-tag">场景 <strong>章节详情</strong></span>
+      <span class="board-tag">右栏 <strong>导出进度</strong></span>
+    </div>
+  </header>
+
+  <div class="app">
+    <div class="topbar">
+      <div class="brand">
+        <div class="brand__mark"><svg class="ic"><use href="#i-book"/></svg></div>
+        <div class="brand__name">JM 下载器</div>
+        <div class="brand__ver">v0.18</div>
+      </div>
+      <nav class="nav">
+        <span class="nav__item"><svg class="ic"><use href="#i-search"/></svg>搜索</span>
+        <span class="nav__item"><svg class="ic"><use href="#i-bookmark"/></svg>收藏夹</span>
+        <span class="nav__item"><svg class="ic"><use href="#i-calendar"/></svg>每周必看</span>
+        <span class="nav__item"><svg class="ic"><use href="#i-library"/></svg>本地库存<span class="nav__badge">128</span></span>
+        <span class="nav__item is-active"><svg class="ic"><use href="#i-book"/></svg>章节详情</span>
+      </nav>
+      <div class="topbar__spacer"></div>
+      <div class="topbar__right">
+        <span class="speed-chip"><span class="pulse"></span>1.22 MB/s</span>
+        <span class="ic-btn" title="日志"><svg class="ic"><use href="#i-clock"/></svg></span>
+        <span class="ic-btn" title="配置"><svg class="ic"><use href="#i-gear"/></svg></span>
+        <div class="avatar-wrap">
+          <div class="avatar">N</div>
+          <span class="avatar-wrap__name">Nanami</span>
+          <svg class="ic"><use href="#i-chev"/></svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="workspace">
+      <!-- ============ 左：章节详情与勾选 ============ -->
+      <section class="panel panel--catalog">
+        <div class="chapter-hero">
+          <div class="cover cover--5 hero-cover">
+            <span class="cover__no">JM·4821</span>
+            <span class="cover__txt">星海拾遗</span>
+            <span class="cover__en">STAR SEA</span>
+          </div>
+          <div class="hero-main">
+            <div class="hero-top">
+              <h2 class="hero-title">星海拾遗：失落的观测站</h2>
+              <span class="hero-badge">JM <strong>482103</strong></span>
+              <div class="hero-actions">
+                <span class="ic-btn" title="打开下载目录"><svg class="ic"><use href="#i-folder"/></svg></span>
+                <span class="ic-btn" title="刷新漫画信息"><svg class="ic"><use href="#i-refresh"/></svg></span>
+                <span class="ic-btn" title="更多"><svg class="ic"><use href="#i-more"/></svg></span>
+              </div>
+            </div>
+            <div class="hero-author"><svg class="ic"><use href="#i-pen"/></svg>白河千夏</div>
+            <div class="hero-tags">
+              <span class="tag tag--brand">科幻</span>
+              <span class="tag">悬疑</span>
+              <span class="tag">观测站</span>
+              <span class="tag">全彩</span>
+              <span class="tag">12P</span>
+            </div>
+            <div class="hero-meta">
+              <span>共 <span class="num">84</span> 话</span>
+              <span class="dot-sep"></span>
+              <span>已下载 <span class="num">61</span> / 84 话</span>
+              <span class="dot-sep"></span>
+              <span class="num">更新于 2026-12-12</span>
+            </div>
+            <div class="hero-progress">
+              <div class="bar"><div class="bar__fill" style="width:73%"></div></div>
+              <div class="hero-progress__label">已下载 <strong>73%</strong></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="chapter-toolbar">
+          <div class="radio-seg">
+            <span class="radio-seg__item is-active"><svg class="ic"><use href="#i-download"/></svg>下载</span>
+            <span class="radio-seg__item"><svg class="ic"><use href="#i-zip"/></svg>导出</span>
+          </div>
+          <span class="btn btn--secondary btn--sm" style="margin-left:auto"><svg class="ic"><use href="#i-refresh"/></svg>刷新</span>
+          <span class="btn btn--soft btn--sm"><svg class="ic"><use href="#i-check"/></svg>勾选新内容</span>
+          <span class="btn btn--primary btn--sm"><svg class="ic"><use href="#i-download"/></svg>下载勾选章节</span>
+        </div>
+
+        <div class="chapter-list-head">
+          <div class="section-title">章节列表 <span class="num">84 CHAPTERS</span></div>
+          <div class="section-meta">
+            <span class="picked-chip"><svg class="ic" style="width:11px;height:11px"><use href="#i-check"/></svg>已勾选 4 话</span>
+            <span>约 186 张图</span>
+          </div>
+        </div>
+
+        <div class="chapter-grid">
+          <div class="chap chap--downloaded"><span class="chap__check"><svg class="ic"><use href="#i-check"/></svg></span><span class="chap__title">84 话 · 终章观测记录</span><span class="chap__status">已下载</span></div>
+          <div class="chap chap--downloaded"><span class="chap__check"><svg class="ic"><use href="#i-check"/></svg></span><span class="chap__title">83 话 · 星图背面</span><span class="chap__status">已下载</span></div>
+          <div class="chap chap--downloading"><span class="chap__check"></span><span class="chap__title">82 话 · 潮汐信号</span><span class="chap__status num">下载中 64%</span></div>
+          <div class="chap chap--selected"><span class="chap__check"><svg class="ic"><use href="#i-check"/></svg></span><span class="chap__title">81 话 · 失落的坐标</span><span class="chap__status">待下载</span></div>
+          <div class="chap chap--selected"><span class="chap__check"><svg class="ic"><use href="#i-check"/></svg></span><span class="chap__title">80 话 · 夜航日志</span><span class="chap__status">待下载</span></div>
+          <div class="chap chap--downloaded"><span class="chap__check"><svg class="ic"><use href="#i-check"/></svg></span><span class="chap__title">79 话 · 第七观测站</span><span class="chap__status">已下载</span></div>
+          <div class="chap chap--selected"><span class="chap__check"><svg class="ic"><use href="#i-check"/></svg></span><span class="chap__title">78 话 · 空白档案</span><span class="chap__status">待下载</span></div>
+          <div class="chap chap--downloaded"><span class="chap__check"><svg class="ic"><use href="#i-check"/></svg></span><span class="chap__title">77 话 · 回声</span><span class="chap__status">已下载</span></div>
+          <div class="chap chap--selected"><span class="chap__check"><svg class="ic"><use href="#i-check"/></svg></span><span class="chap__title">76 话 · 深空来信</span><span class="chap__status">待下载</span></div>
+          <div class="chap"><span class="chap__check"></span><span class="chap__title">75 话 · 断点</span><span class="chap__status">未下载</span></div>
+          <div class="chap"><span class="chap__check"></span><span class="chap__title">74 话 · 子午线</span><span class="chap__status">未下载</span></div>
+          <div class="chap"><span class="chap__check"></span><span class="chap__title">73 话 · 遗落的名字</span><span class="chap__status">未下载</span></div>
+          <div class="chap"><span class="chap__check"></span><span class="chap__title">72 话 · 北纬三十度</span><span class="chap__status">未下载</span></div>
+          <div class="chap"><span class="chap__check"></span><span class="chap__title">71 话 · 静默频道</span><span class="chap__status">未下载</span></div>
+          <div class="chap"><span class="chap__check"></span><span class="chap__title">70 话 · 旧日星图</span><span class="chap__status">未下载</span></div>
+          <div class="chap"><span class="chap__check"></span><span class="chap__title">69 话 · 观测者</span><span class="chap__status">未下载</span></div>
+          <div class="chap"><span class="chap__check"></span><span class="chap__title">68 话 · 余烬</span><span class="chap__status">未下载</span></div>
+          <div class="chap"><span class="chap__check"></span><span class="chap__title">67 话 · 坠落之前</span><span class="chap__status">未下载</span></div>
+        </div>
+
+        <div class="chap-foot">
+          <div class="legend">
+            <span class="legend__item"><span class="legend__dot legend__dot--done"></span>已下载</span>
+            <span class="legend__item"><span class="legend__dot legend__dot--active"></span>下载中</span>
+            <span class="legend__item"><span class="legend__dot legend__dot--picked"></span>已勾选</span>
+            <span class="legend__item"><span class="legend__dot legend__dot--idle"></span>未下载</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px">
+            <span class="hint">左键拖动框选 · 右键菜单</span>
+            <span class="btn btn--primary btn--sm"><svg class="ic"><use href="#i-download"/></svg>下载 4 话</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 右：导出队列 ============ -->
+      <section class="panel panel--queue">
+        <div class="queue-head">
+          <div class="queue-title-row">
+            <span class="queue-title">导出队列</span>
+            <span class="count-pill">4</span>
+            <span class="queue-sub">1 个进行中 · 3 个排队</span>
+            <div class="queue-actions">
+              <span class="ic-btn" title="导出设置"><svg class="ic"><use href="#i-sliders"/></svg></span>
+              <span class="ic-btn" title="更多"><svg class="ic"><use href="#i-more"/></svg></span>
+            </div>
+          </div>
+          <div class="seg">
+            <span class="seg__item">未完成 <span class="seg__num">4</span></span>
+            <span class="seg__item">已完成 <span class="seg__num">12</span></span>
+            <span class="seg__item is-active">导出 <span class="seg__num">4</span></span>
+          </div>
+        </div>
+
+        <div class="dirbar">
+          <div class="dirbar__icon"><svg class="ic"><use href="#i-folder"/></svg></div>
+          <div class="dirbar__text">
+            <div class="dirbar__label">导出目录</div>
+            <div class="dirbar__path">D:\Comics\JM\Exports</div>
+          </div>
+          <span class="ic-btn" title="打开导出目录"><svg class="ic"><use href="#i-folder"/></svg></span>
+          <span class="ic-btn" title="更改目录"><svg class="ic"><use href="#i-pen"/></svg></span>
+        </div>
+
+        <div class="exp-list">
+          <div class="exp-card exp-card--done">
+            <div class="mini-cover mini-cover--5 exp-thumb">星</div>
+            <div class="exp-main">
+              <div class="exp-row1">
+                <span class="exp-name">星海拾遗：失落的观测站</span>
+                <span class="format-pill">PDF</span>
+                <span class="state-pill state-pill--done"><svg class="ic"><use href="#i-check"/></svg>已完成</span>
+              </div>
+              <div class="exp-progress">
+                <div class="bar"><div class="bar__fill" style="width:100%;background:linear-gradient(90deg,#43B783,#1F9E6B)"></div></div>
+                <span class="task__pct">100%</span>
+              </div>
+              <div class="exp-meta"><span><span class="num">84</span> 话</span><span class="dot-sep"></span><span class="num">1.24 GB</span><span class="dot-sep"></span><span>用时 <span class="num">02:18</span> · 刚刚完成</span></div>
+            </div>
+            <div class="exp-actions">
+              <span class="mini-ic mini-ic--brand" title="在文件夹中显示"><svg class="ic"><use href="#i-folder"/></svg></span>
+              <span class="mini-ic" title="更多"><svg class="ic"><use href="#i-more"/></svg></span>
+            </div>
+          </div>
+
+          <div class="exp-card">
+            <div class="mini-cover mini-cover--2 exp-thumb">雨</div>
+            <div class="exp-main">
+              <div class="exp-row1">
+                <span class="exp-name">雨夜列车与第七站台</span>
+                <span class="format-pill">CBZ</span>
+                <span class="state-pill state-pill--downloading">导出中</span>
+              </div>
+              <div class="exp-progress">
+                <div class="bar"><div class="bar__fill" style="width:68%"></div></div>
+                <span class="task__pct">68%</span>
+              </div>
+              <div class="exp-meta"><span><span class="num">42/61</span> 话</span><span class="dot-sep"></span><span class="num">820 MB</span><span class="dot-sep"></span><span>预计 <span class="num">00:48</span></span></div>
+            </div>
+            <div class="exp-actions">
+              <span class="mini-ic" title="暂停导出"><svg class="ic"><use href="#i-pause"/></svg></span>
+              <span class="mini-ic" title="取消"><svg class="ic"><use href="#i-x"/></svg></span>
+            </div>
+          </div>
+
+          <div class="exp-card exp-card--queued">
+            <div class="mini-cover mini-cover--4 exp-thumb">深</div>
+            <div class="exp-main">
+              <div class="exp-row1">
+                <span class="exp-name">深绿回廊</span>
+                <span class="format-pill">PDF</span>
+                <span class="state-pill state-pill--pending"><svg class="ic"><use href="#i-clock"/></svg>排队中</span>
+              </div>
+              <div class="exp-progress">
+                <div class="bar"><div class="bar__fill" style="width:0%"></div></div>
+                <span class="task__pct">—</span>
+              </div>
+              <div class="exp-meta"><span><span class="num">37</span> 话</span><span class="dot-sep"></span><span>等待前序导出完成</span></div>
+            </div>
+            <div class="exp-actions">
+              <span class="mini-ic" title="取消"><svg class="ic"><use href="#i-x"/></svg></span>
+            </div>
+          </div>
+
+          <div class="exp-card exp-card--queued">
+            <div class="mini-cover mini-cover--6 exp-thumb">潮</div>
+            <div class="exp-main">
+              <div class="exp-row1">
+                <span class="exp-name">潮汐档案</span>
+                <span class="format-pill">CBZ</span>
+                <span class="state-pill state-pill--pending"><svg class="ic"><use href="#i-clock"/></svg>排队中</span>
+              </div>
+              <div class="exp-progress">
+                <div class="bar"><div class="bar__fill" style="width:0%"></div></div>
+                <span class="task__pct">—</span>
+              </div>
+              <div class="exp-meta"><span><span class="num">30</span> 话</span><span class="dot-sep"></span><span>等待前序导出完成</span></div>
+            </div>
+            <div class="exp-actions">
+              <span class="mini-ic" title="取消"><svg class="ic"><use href="#i-x"/></svg></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="queue-foot">
+          <div class="hint">导出完成会自动同步到本地库存</div>
+          <span class="hint">剩余空间 <span class="num">186 GB</span></span>
+        </div>
+
+        <div class="toast" style="right:16px;bottom:50px">
+          <span class="toast__icon"><svg class="ic"><use href="#i-check"/></svg></span>
+          <span>已导出 PDF · 星海拾遗：失落的观测站</span>
+          <span class="toast__action">在文件夹中显示</span>
+          <span class="toast__close"><svg class="ic"><use href="#i-x"/></svg></span>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <footer class="board-foot">
+    <span>JM Downloader · Visual Upgrade Concept · 2026</span>
+    <span>Artboard 02 / 04 · 1600 × 1000 · 方向 A</span>
+  </footer>
+</div>
+</body>
+</html>

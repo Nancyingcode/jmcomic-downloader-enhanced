@@ -14,6 +14,10 @@ export const useStore = defineStore('store', () => {
   const progressesPaneTabName = ref<ProgressesPaneTabName>('uncompleted')
   const getWeeklyResult = ref<GetWeeklyResult>()
   const downloadedComics = ref<Comic[]>([])
+  // 顶栏速度胶囊读取；由 ProgressesPane 的下载事件写入
+  const downloadSpeed = ref<string>('')
+  // ExportProgresses 内部维护导出 Map，这里只同步数量给任务中心分段计数
+  const exportProgressCount = ref<number>(0)
 
   return {
     config,
@@ -26,5 +30,7 @@ export const useStore = defineStore('store', () => {
     progressesPaneTabName,
     getWeeklyResult,
     downloadedComics,
+    downloadSpeed,
+    exportProgressCount,
   }
 })

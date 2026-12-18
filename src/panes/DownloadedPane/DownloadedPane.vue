@@ -1,14 +1,15 @@
 <script setup lang="tsx">
 import { Comic, commands } from '../../bindings.ts'
-import { computed, nextTick, ref, watch, watchEffect, useTemplateRef } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch, watchEffect } from 'vue'
 import DownloadedComicCard from './components/DownloadedComicCard.vue'
 import { open } from '@tauri-apps/plugin-dialog'
-import { PhFolderOpen } from '@phosphor-icons/vue'
+import { PhCheck, PhChecks, PhFilePdf, PhFileZip, PhFolderOpen, PhX } from '@phosphor-icons/vue'
 import { useStore } from '../../store.ts'
-import { DropdownOption, NButton, NDropdown, NIcon, NInput, NInputGroup, NInputGroupLabel, NPagination, NSpin } from 'naive-ui'
+import { DropdownOption, NDropdown, NSpin } from 'naive-ui'
 import { PartialSelectionOptions, SelectionArea, SelectionEvent } from '@viselect/vue'
-import { PhChecks, PhCheck, PhX } from '@phosphor-icons/vue'
 import UpdateDownloadedComicsButton from './components/UpdateDownloadedComicsButton.vue'
+import PanePager from '../../components/PanePager.vue'
+import { SelectionAreaApi } from '../../types.ts'
 
 const store = useStore()
 
@@ -20,7 +21,8 @@ const selectionOptions: PartialSelectionOptions = {
 const selectedIds = ref<Set<number>>(new Set())
 const checkedIds = ref<Set<number>>(new Set())
 const { dropdownX, dropdownY, dropdownShowing, dropdownOptions, showDropdown } = useDropdown()
-const selectionAreaRef = useTemplateRef('selectionAreaRef')
+const selectionAreaRef = useTemplateRef<SelectionAreaApi>('selectionAreaRef')
+const listRef = useTemplateRef<HTMLElement>('listRef')
 
 const PAGE_SIZE = 20
 // 当前页码
@@ -51,7 +53,7 @@ watch(currentPage, () => {
   selectedIds.value.clear()
   checkedIds.value.clear()
   selectionAreaRef.value?.selection?.clearSelection()
-  selectionAreaRef.value?.$el.scrollTo({ top: 0, behavior: 'instant' })
+  listRef.value?.scrollTo({ top: 0 })
 })
 
 // 监听标签页变化，更新下载的漫画列表
@@ -179,11 +181,7 @@ function useDropdown() {
     {
       label: '勾选',
       key: 'check',
-      icon: () => (
-        <NIcon size="20">
-          <PhCheck />
-        </NIcon>
-      ),
+      icon: () => <PhCheck size={18} />,
       props: {
         onClick: () => {
           selectedIds.value.forEach((id) => checkedIds.value.add(id))
@@ -194,11 +192,7 @@ function useDropdown() {
     {
       label: '取消勾选',
       key: 'uncheck',
-      icon: () => (
-        <NIcon size="20">
-          <PhX />
-        </NIcon>
-      ),
+      icon: () => <PhX size={18} />,
       props: {
         onClick: () => {
           selectedIds.value.forEach((id) => checkedIds.value.delete(id))
@@ -209,11 +203,7 @@ function useDropdown() {
     {
       label: '全选',
       key: 'select-all',
-      icon: () => (
-        <NIcon size="20">
-          <PhChecks />
-        </NIcon>
-      ),
+      icon: () => <PhChecks size={18} />,
       props: {
         onClick: () => {
           currentPageComics.value.forEach((comic) => selectedIds.value.add(comic.id))
@@ -242,42 +232,67 @@ function useDropdown() {
 </script>
 
 <template>
-  <div v-if="store.config !== undefined" class="h-full flex flex-col">
-    <div class="flex gap-1 box-border px-2 pt-2">
-      <n-input-group>
-        <n-input-group-label size="small">导出目录</n-input-group-label>
-        <n-input v-model:value="store.config.exportDir" size="small" readonly @click="selectExportDir" />
-        <n-button class="w-10" size="small" @click="showExportDirInFileManager">
-          <template #icon>
-            <n-icon size="20">
-              <PhFolderOpen />
-            </n-icon>
-          </template>
-        </n-button>
-      </n-input-group>
-      <update-downloaded-comics-button />
-    </div>
-    <div class="flex gap-2 items-center px-2 select-none">
-      <div class="animate-pulse text-sm text-red flex flex-col">
-        <div>左键拖动进行框选，右键打开菜单</div>
-        <div>右边的按钮作用于勾选项</div>
+  <div v-if="store.config !== undefined" class="pane-col">
+    <header class="ui-pane-head">
+      <div class="ui-pane-head__top">
+        <div>
+          <div class="ui-eyebrow">LIBRARY · 本地库存</div>
+          <h2 class="ui-pane-title">本地库存</h2>
+        </div>
+        <div class="ui-pane-meta">
+          共 <strong>{{ store.downloadedComics.length }}</strong> 本
+        </div>
       </div>
-      <n-button class="ml-auto" type="primary" size="small" @click="exportCbz">导出cbz</n-button>
-      <n-button type="primary" size="small" @click="exportPdf">导出pdf</n-button>
-    </div>
-    <div v-if="loading" class="flex flex-1 items-center justify-center">
+      <div class="lib-dir-row">
+        <button type="button" class="lib-dir" title="点击更改导出目录" @click="selectExportDir">
+          <span class="lib-dir__label">导出目录</span>
+          <span class="lib-dir__path num">{{ store.config.exportDir }}</span>
+        </button>
+        <button type="button" class="ui-icon-btn" title="打开导出目录" @click="showExportDirInFileManager">
+          <PhFolderOpen :size="15" />
+        </button>
+        <update-downloaded-comics-button />
+      </div>
+      <div class="lib-toolbar" :class="{ 'is-active': checkedIds.size > 0 }">
+        <div class="sel-count">
+          <span class="dotcheck"><PhCheck :size="10" weight="bold" /></span>
+          已勾选 <span class="num">{{ checkedIds.size }}</span> 本
+          <span class="sel-count__hint">· 左键拖动框选 · 右键更多</span>
+        </div>
+        <div class="toolbar-actions">
+          <button
+            type="button"
+            class="ui-btn ui-btn--soft ui-btn--sm"
+            :disabled="checkedIds.size === 0"
+            @click="exportCbz">
+            <PhFileZip :size="14" />导出 CBZ
+          </button>
+          <button
+            type="button"
+            class="ui-btn ui-btn--primary ui-btn--sm"
+            :disabled="checkedIds.size === 0"
+            @click="exportPdf">
+            <PhFilePdf :size="14" />导出 PDF
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div v-if="loading" class="ui-empty">
       <n-spin size="large" />
     </div>
     <template v-else>
       <SelectionArea ref="selectionAreaRef" :options="selectionOptions" @move="updateSelectedIds" @start="unselectAll" />
-      <div
-        class="flex flex-col overflow-auto box-border px-2 downloaded-pane-selection-container mb-2"
-        @contextmenu="showDropdown">
+      <div ref="listRef" class="lib-list downloaded-pane-selection-container" @contextmenu="showDropdown">
+        <div v-if="currentPageComics.length === 0" class="ui-empty">
+          <span>本地库存还是空的</span>
+          <span class="ui-hint">下载完成的漫画会出现在这里</span>
+        </div>
         <DownloadedComicCard
           v-for="comic in currentPageComics"
           :key="comic.id"
           :data-key="comic.id"
-          :class="['selectable mb-2', selectedIds.has(comic.id) ? 'selected shadow-md' : 'hover:bg-gray-1']"
+          :class="['selectable', selectedIds.has(comic.id) ? 'is-selected' : '']"
           :comic="comic"
           :checkbox-checked="checkboxChecked"
           :handle-checkbox-click="handleCheckboxClick"
@@ -285,11 +300,11 @@ function useDropdown() {
       </div>
     </template>
 
-    <n-pagination
+    <PanePager
       v-if="!loading"
-      class="box-border p-2 pt-0 mt-auto"
-      :page-count="pageCount"
       :page="currentPage"
+      :page-count="pageCount"
+      :info="`第 ${currentPage} / ${pageCount} 页 · 每页 ${PAGE_SIZE} 条`"
       @update:page="currentPage = $event" />
 
     <n-dropdown
@@ -302,13 +317,3 @@ function useDropdown() {
       :on-clickoutside="() => (dropdownShowing = false)" />
   </div>
 </template>
-
-<style scoped>
-.downloaded-pane-selection-container {
-  @apply select-none overflow-auto;
-}
-
-.downloaded-pane-selection-container .selected {
-  @apply bg-[rgb(204,232,255)];
-}
-</style>

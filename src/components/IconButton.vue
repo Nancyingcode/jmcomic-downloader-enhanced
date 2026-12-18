@@ -1,15 +1,21 @@
 <script setup lang="ts">
-defineProps<{
-  title?: string
-  onClick?: (e: MouseEvent) => void
-}>()
+withDefaults(
+  defineProps<{
+    title?: string
+    onClick?: (e: MouseEvent) => void
+    variant?: 'plain' | 'brand'
+  }>(),
+  { variant: 'plain' },
+)
 </script>
 
 <template>
-  <div
+  <button
+    type="button"
+    class="ui-icon-btn"
+    :class="{ 'ui-icon-btn--brand': variant === 'brand' }"
     :title="title"
-    @click="onClick"
-    class="cursor-pointer p-1 rounded-lg flex items-center justify-between text-gray-6 hover:bg-orange hover:text-white active:bg-orange-5 active:text-white">
+    @click="onClick">
     <slot />
-  </div>
+  </button>
 </template>

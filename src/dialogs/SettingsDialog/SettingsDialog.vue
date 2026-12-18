@@ -4,7 +4,7 @@ import { ref } from 'vue'
 import { path } from '@tauri-apps/api'
 import { appDataDir } from '@tauri-apps/api/path'
 import { useStore } from '../../store.ts'
-import { NButton, NDialog, NTabs, NTabPane, NModal } from 'naive-ui'
+import { NButton, NDialog, NModal } from 'naive-ui'
 import DownloadSettings from './components/DownloadSettings.vue'
 import NetworkSettings from './components/NetworkSettings.vue'
 import ExportSettings from './components/ExportSettings.vue'
@@ -27,19 +27,35 @@ async function showConfigInFileManager() {
 
 <template>
   <n-modal v-if="store.config !== undefined" v-model:show="showing">
-    <n-dialog class="w-140!" :showIcon="false" content-style="" @close="showing = false">
+    <n-dialog class="w-140!" :show-icon="false" @close="showing = false">
       <div class="flex flex-col gap-row-2">
-        <n-tabs class="h-full" v-model:value="currentTabName" type="line" size="small" animated>
-          <n-tab-pane name="download_settings" tab="下载相关">
-            <DownloadSettings />
-          </n-tab-pane>
-          <n-tab-pane name="network_settings" tab="网络相关">
-            <NetworkSettings />
-          </n-tab-pane>
-          <n-tab-pane name="export_settings" tab="导出相关">
-            <ExportSettings />
-          </n-tab-pane>
-        </n-tabs>
+        <div class="ui-seg ui-seg--inline">
+          <button
+            type="button"
+            class="ui-seg__item"
+            :class="{ 'is-active': currentTabName === 'download_settings' }"
+            @click="currentTabName = 'download_settings'">
+            下载相关
+          </button>
+          <button
+            type="button"
+            class="ui-seg__item"
+            :class="{ 'is-active': currentTabName === 'network_settings' }"
+            @click="currentTabName = 'network_settings'">
+            网络相关
+          </button>
+          <button
+            type="button"
+            class="ui-seg__item"
+            :class="{ 'is-active': currentTabName === 'export_settings' }"
+            @click="currentTabName = 'export_settings'">
+            导出相关
+          </button>
+        </div>
+
+        <div v-show="currentTabName === 'download_settings'"><DownloadSettings /></div>
+        <div v-show="currentTabName === 'network_settings'"><NetworkSettings /></div>
+        <div v-show="currentTabName === 'export_settings'"><ExportSettings /></div>
 
         <n-button class="ml-auto mt-2" size="small" @click="showConfigInFileManager">打开配置目录</n-button>
       </div>

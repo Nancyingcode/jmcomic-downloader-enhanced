@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang='zh-CN'>
+<head>
+<meta charset='utf-8'>
+<title>04 · 视觉规范 · Design Tokens</title>
+<link rel='stylesheet' href='app.css'>
+<style>
+  .num { font-family: var(--font-num); letter-spacing: .02em; }
+  .ds-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; position: relative; z-index: 1; }
+  .ds-row { display: flex; gap: 12px; flex: 1; min-height: 0; }
+  .ds-card { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; flex: 1; overflow: hidden; padding: 14px 16px 15px; border-radius: 14px; border: 1px solid #E5DACA; background: rgba(255,252,247,.9); box-shadow: 0 1px 2px rgba(54,38,20,.04), 0 16px 30px -26px rgba(42,29,13,.35); }
+  .ds-head { flex: none; display: flex; align-items: baseline; gap: 8px; margin-bottom: 11px; }
+  .ds-title { font-size: 13px; font-weight: 700; color: #2B2118; letter-spacing: -.01em; }
+  .ds-sub { font-size: 9.5px; font-weight: 600; letter-spacing: .1em; color: #A17E5E; text-transform: uppercase; }
+  .ds-note { font-size: 10px; color: #998874; }
+  .ramp { display: grid; grid-template-columns: 48px repeat(9, minmax(0,1fr)); gap: 6px; align-items: stretch; }
+  .ramp + .ramp { margin-top: 8px; }
+  .ramp--5 { grid-template-columns: 48px repeat(5, minmax(0,1fr)); }
+  .ramp__label { display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 600; color: #8E7A64; line-height: 1.35; text-align: center; }
+  .sw { min-width: 0; border-radius: 9px; overflow: hidden; border: 1px solid rgba(60,40,20,.09); background: #fff; box-shadow: 0 1px 2px rgba(45,30,12,.05); }
+  .sw__chip { height: 30px; }
+  .sw__meta { padding: 5px 6px 6px; }
+  .sw__name { font: 600 9.5px/1.1 var(--font-num); color: #3E3125; letter-spacing: .01em; white-space: nowrap; }
+  .sw__hex { margin-top: 3px; font: 500 8.5px/1 var(--font-num); color: #9A8874; letter-spacing: .02em; white-space: nowrap; }
+  .ty-row { display: flex; align-items: center; gap: 12px; padding: 5px 0; border-bottom: 1px dashed #ECE2D4; }
+  .ty-row:last-child { border-bottom: none; }
+  .ty-spec { width: 126px; flex: none; line-height: 1.25; }
+  .ty-spec b { display: block; font: 600 10px/1.2 var(--font-num); color: #8E7A64; letter-spacing: .06em; text-transform: uppercase; }
+  .ty-spec span { display: block; margin-top: 2px; font: 500 8.5px/1.2 var(--font-num); color: #B2A390; letter-spacing: .02em; }
+  .ty-sample { flex: 1; min-width: 0; color: #221A12; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .shape-label { margin: 9px 0 6px; font-size: 9px; font-weight: 600; letter-spacing: .1em; color: #A17E5E; text-transform: uppercase; }
+  .shape-row { display: flex; gap: 10px; align-items: flex-end; }
+  .rad { flex: 1; text-align: center; }
+  .rad__box { height: 36px; border: 1px solid #D9CBB9; background: #fff; box-shadow: 0 1px 2px rgba(45,30,12,.05); }
+  .rad__txt { margin-top: 5px; font: 600 9px/1 var(--font-num); color: #8E7A64; letter-spacing: .02em; }
+  .shad { flex: 1; text-align: center; }
+  .shad__box { height: 36px; border-radius: 11px; border: 1px solid #E9DFD1; background: #fff; }
+  .sp { flex: 1; text-align: center; }
+  .sp__bar { height: 7px; border-radius: 3px; margin: 0 auto; background: linear-gradient(90deg, #FF9A3D, #FF7A00); }
+  .sp__txt { margin-top: 5px; font: 600 9px/1 var(--font-num); color: #8E7A64; }
+  .btn-demo { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .ds-mini-label { margin-top: 9px; font-size: 8.5px; font-weight: 600; letter-spacing: .1em; color: #A17E5E; text-transform: uppercase; }
+  .icon-grid { display: grid; grid-template-columns: repeat(8, minmax(0,1fr)); gap: 7px 6px; }
+  .icell { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+  .icell__box { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; background: #fff; border: 1px solid #E8DDCE; color: #4A3F34; box-shadow: 0 1px 2px rgba(45,30,12,.04); }
+  .icell__box .ic { width: 18px; height: 18px; }
+  .icell__cap { font-size: 8.5px; color: #94816B; white-space: nowrap; }
+  .pbar { display: flex; align-items: center; gap: 8px; margin-top: 7px; }
+  .pbar .bar { height: 6px; }
+  .pbar .task__pct { width: 30px; }
+</style>
+</head>
+<body>
+<svg width='0' height='0' style='position:absolute' aria-hidden='true'>
+  <symbol id='i-search' viewBox='0 0 24 24'><circle cx='11' cy='11' r='7'/><path d='M20.5 20.5l-3.6-3.6'/></symbol>
+  <symbol id='i-bookmark' viewBox='0 0 24 24'><path d='M6.5 4h11v16l-5.5-3.8L6.5 20z'/></symbol>
+  <symbol id='i-calendar' viewBox='0 0 24 24'><rect x='4' y='5.5' width='16' height='15' rx='2.5'/><path d='M4 10h16M8.5 3.5v4M15.5 3.5v4'/></symbol>
+  <symbol id='i-library' viewBox='0 0 24 24'><rect x='4' y='4' width='6.5' height='6.5' rx='1.5'/><rect x='13.5' y='4' width='6.5' height='6.5' rx='1.5'/><rect x='4' y='13.5' width='6.5' height='6.5' rx='1.5'/><rect x='13.5' y='13.5' width='6.5' height='6.5' rx='1.5'/></symbol>
+  <symbol id='i-book' viewBox='0 0 24 24'><path d='M6 4h9.5a2.5 2.5 0 0 1 2.5 2.5V20H8.5A2.5 2.5 0 0 1 6 17.5z'/><path d='M6 7.5h12'/></symbol>
+  <symbol id='i-download' viewBox='0 0 24 24'><path d='M12 4v11M7.5 10.5L12 15l4.5-4.5M5 20h14'/></symbol>
+  <symbol id='i-gear' viewBox='0 0 24 24'><circle cx='12' cy='12' r='3.2'/><path d='M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2.1 2.1M15.9 15.9L18 18M18 6l-2.1 2.1M8.1 15.9L6 18'/></symbol>
+  <symbol id='i-info' viewBox='0 0 24 24'><circle cx='12' cy='12' r='8.5'/><path d='M12 11v5.5M12 7.8v.2'/></symbol>
+  <symbol id='i-clock' viewBox='0 0 24 24'><circle cx='12' cy='12' r='8.5'/><path d='M12 7.5V12l3 2'/></symbol>
+  <symbol id='i-user' viewBox='0 0 24 24'><circle cx='12' cy='8.3' r='3.8'/><path d='M4.5 20c.6-3.8 3.8-5.6 7.5-5.6s6.9 1.8 7.5 5.6'/></symbol>
+  <symbol id='i-chev' viewBox='0 0 24 24'><path d='M6.5 9.5L12 15l5.5-5.5'/></symbol>
+  <symbol id='i-check' viewBox='0 0 24 24'><path d='M5 12.5l4.6 4.6L19 6.8'/></symbol>
+  <symbol id='i-x' viewBox='0 0 24 24'><path d='M6.5 6.5l11 11M17.5 6.5l-11 11'/></symbol>
+  <symbol id='i-folder' viewBox='0 0 24 24'><path d='M3.5 7.5A2 2 0 0 1 5.5 5.5h3.6l2 2h7.4a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z'/></symbol>
+  <symbol id='i-refresh' viewBox='0 0 24 24'><path d='M20 12a8 8 0 1 1-2.6-5.9'/><path d='M20 4.5v4.8h-4.8'/></symbol>
+  <symbol id='i-trash' viewBox='0 0 24 24'><path d='M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5'/></symbol>
+  <symbol id='i-pause' viewBox='0 0 24 24'><path d='M8.5 5.5v13M15.5 5.5v13'/></symbol>
+  <symbol id='i-play' viewBox='0 0 24 24'><path d='M8 5.2l10.5 6.8L8 18.8z'/></symbol>
+  <symbol id='i-warn' viewBox='0 0 24 24'><path d='M12 4.2L21 19.6H3z'/><path d='M12 9.5v4.6M12 16.6v.2'/></symbol>
+  <symbol id='i-zip' viewBox='0 0 24 24'><path d='M6.5 3.5h7.5l4 4v13h-11.5z'/><path d='M14 3.5v4h4M12 9v1.5M12 12v1.5M12 15v1.5'/></symbol>
+  <symbol id='i-pdf' viewBox='0 0 24 24'><path d='M6.5 3.5h7.5l4 4v13h-11.5z'/><path d='M14 3.5v4h4M9 13.5h6M9 16.5h4'/></symbol>
+  <symbol id='i-more' viewBox='0 0 24 24'><circle cx='5.5' cy='12' r='1.2'/><circle cx='12' cy='12' r='1.2'/><circle cx='18.5' cy='12' r='1.2'/></symbol>
+  <symbol id='i-cloud' viewBox='0 0 24 24'><path d='M7 18.5a4.2 4.2 0 0 1 .4-8.4 5.6 5.6 0 0 1 10.7 1.1 3.7 3.7 0 0 1 .3 7.3'/><path d='M12 12v6.5M9.4 15.8L12 18.4l2.6-2.6'/></symbol>
+  <symbol id='i-sliders' viewBox='0 0 24 24'><path d='M4.5 7h7M15 7h4.5M4.5 17h4.5M12.5 17h7'/><circle cx='13.3' cy='7' r='1.8'/><circle cx='10.7' cy='17' r='1.8'/></symbol>
+  <symbol id='i-pen' viewBox='0 0 24 24'><path d='M4.5 19.5l1-4L16 5a2.1 2.1 0 0 1 3 3L8.5 18.5z'/><path d='M14 7l3 3'/></symbol>
+</svg>
+
+<div class='board'>
+  <header class='board-head'>
+    <div>
+      <div class='board-kicker'>VISUAL UPGRADE · ARTBOARD 04</div>
+      <h1 class='board-title'>视觉规范 · Design Tokens <span>方向 A · 暖纸阅览室 / Warm Paper Reading Room</span></h1>
+    </div>
+    <div class='board-meta'>
+      <span class='board-tag'>规范板 <strong>1600 × 1400</strong></span>
+      <span class='board-tag'>变量 <strong>--brand-* / --ink-* / --paper-*</strong></span>
+      <span class='board-tag'>落地 <strong>Naive UI themeOverrides + CSS 变量</strong></span>
+    </div>
+  </header>
+
+  <div class='ds-body'>
+    <!-- A · 色彩 -->
+    <div class='ds-row'>
+      <section class='ds-card'>
+        <div class='ds-head'>
+          <span class='ds-title'>色彩体系</span>
+          <span class='ds-sub'>Color Tokens</span>
+          <span class='ds-note' style='margin-left:auto'>暖纸中性底 + 单一暖橙主色；语义色只表达状态，不做装饰</span>
+        </div>
+        <div class='ramp'>
+          <div class='ramp__label'>Brand<br>主色</div>
+          <div class='sw'><div class='sw__chip' style='background:#FFF6EC'></div><div class='sw__meta'><div class='sw__name'>brand-50</div><div class='sw__hex'>#FFF6EC</div></div></div>
+          <div class='sw'><div class='sw__chip' style='background:#FFEAD8'></div><div class='sw__meta'><div class='sw__name'>brand-100</div><div class='sw__hex'>#FFEAD8</div></div></div>
+          <div class='sw'><div class='sw__chip' style='background:#FFD2AE'></div><div class='sw__meta'><div class='sw__name'>brand-200</div><div class='sw__hex'>#FFD2AE</div></div></div>
+          <div class='sw'><div class='sw__chip' style='background:#FFB47A'></div><div class='sw__meta'><div class='sw__name'>brand-300</div><div class='sw__hex'>#FFB47A</div></div></div>
+          <div class='sw'><div class='sw__chip' style='background:#FF9238'></div><div class='sw__meta'><div class='sw__name'>brand-400</div><div class='sw__hex'>#FF9238</div></div></div>
+          <div class='sw'><div class='sw__chip' style='background:#FF7A00'></div><div class='sw__meta'><div class='sw__name'>brand-500</div><div class='sw__hex'>#FF7A00</div></div></div>
+          <div class='sw'><div class='sw__chip' style='background:#DD5A00'></div><div class='sw__meta'><div class='sw__name'>brand-600</div><div class='sw__hex'>#DD5A00</div></div></div>
+          <div class='sw'><div class='sw__chip' style='background:#B84300'></div><div class='sw__meta'><div class='sw__name'>brand-700</div><div class='sw__hex'>#B84300</div></div></div>
+          <div class='sw'><div class='sw__chip' style='background:#92350A'></div><div class='sw__meta'><div class='sw__name'>brand-800</div><div class='sw__hex'>#92350A</div></div></div>
+        </div>
+        <div class='ramp'>
+          <div class='ramp__label'>Ink<br>文字</div>
+          <div class='sw'><div class='sw__chip' style='background:#17120D'></div><div class='sw__meta'><div class='sw__name'>ink-950</div><div class='sw__hex'>#17120D</div></div></div>
+          <div class='sw'><div class='sw__chip' style='background:#211A13'></div><div class='sw__meta'><div class='sw__name'>ink-900</div><div class='sw__hex'>#211A13</div></div></div>
+          <div class='sw'><div class='sw__chip' style='background:#342A20'></div><div class='sw__meta'><div class='sw__name'>ink-800</div><div class='sw__hex'>#342A20</div></div></div>
+          <div class='sw'><div class='sw__chip' style='background:#4A3F34'></div><div class='sw__meta'><div class='sw__name'>ink-700</div><div class='sw__hex'>#4A3F34</div></div></div>
+          <div class='sw'><div class='sw__chip' style='background:#66594C'></div><div class='sw__meta'><div class='sw__name'>ink-600</div><div class='sw__hex'>#66594C</div></div></div>
+          <div class='sw'><div class='sw__chip' style='background:#817366'></div><div class='sw__meta'><div class='sw__name'>ink-500</div><div class='sw__hex'>#817366</div></div></div>
+          <div class='sw'><div class='sw__chip' style='background:#A09487'></div><div class='sw__meta'><div class='sw__name'>ink-400</div><div class='sw__hex'>#A09487</div></div></div>
+          <div class='sw'><div class='sw__chip' style='background:#C2B7A9'></div><div class='sw__meta'><div class='sw__name'>ink-300</div><div class='sw__hex'>#C2B7A9</div></div></div>
+          <div class='sw'><div class='sw__chip' style='background:#DDD3C7'></div><div class='sw__meta'><div class='sw__name'>ink-200</div><div class='sw__hex'>#DDD3C7</div></div></div>
+        </div>
+        <div class='ramp ramp--5'>
+          <div class='ramp__label'>语义<br>状态</div>
+          <div class='sw'><div class='sw__chip' style='background:#1F9E6B'></div><div class='sw__meta'><div class='sw__name'>success</div><div class='sw__hex'>#1F9E6B</div></div></div>
+          <div class='sw'><div class='sw__chip' style='background:#CF8F17'></div><div class='sw__meta'><div class='sw__name'>warn</div><div class='sw__hex'>#CF8F17</div></div></div>
+          <div class='sw'><div class='sw__chip' style='background:#D84848'></div><div class='sw__meta'><div class='sw__name'>danger</div><div class='sw__hex'>#D84848</div></div></div>
+          <div class='sw'><div class='sw__chip' style='background:#3277E0'></div><div class='sw__meta'><div class='sw__name'>info</div><div class='sw__hex'>#3277E0</div></div></div>
+          <div class='sw'><div class='sw__chip' style='background:#6E56CF'></div><div class='sw__meta'><div class='sw__name'>violet</div><div class='sw__hex'>#6E56CF</div></div></div>
+        </div>
+        <div class='ds-note' style='margin-top:10px'>纸底：--paper-50 #FFFCF7 · --paper-100 #F7F1E8 · --paper-200 #EFE6DA · --line #EBE2D5 · --line-strong #DDD1C1</div>
+      </section>
+    </div>
+
+    <!-- B · 字体 + 形状 -->
+    <div class='ds-row'>
+      <section class='ds-card' style='flex:1.15'>
+        <div class='ds-head'><span class='ds-title'>字体与层级</span><span class='ds-sub'>Typography</span></div>
+        <div class='ty-row'>
+          <div class='ty-spec'><b>Display</b><span>20 / 700 · -0.02em</span></div>
+          <div class='ty-sample' style='font-size:20px;font-weight:700;letter-spacing:-.02em;line-height:1.2'>午后阅览室</div>
+        </div>
+        <div class='ty-row'>
+          <div class='ty-spec'><b>H2</b><span>15 / 700 · -0.01em</span></div>
+          <div class='ty-sample' style='font-size:15px;font-weight:700;letter-spacing:-.01em;line-height:1.2'>下载队列 · 4 个任务</div>
+        </div>
+        <div class='ty-row'>
+          <div class='ty-spec'><b>Body</b><span>13 / 500</span></div>
+          <div class='ty-sample' style='font-size:13px;font-weight:500'>单行标题用 600 字重，正文 500，辅助信息 400。</div>
+        </div>
+        <div class='ty-row'>
+          <div class='ty-spec'><b>Caption</b><span>11 / 400</span></div>
+          <div class='ty-sample' style='font-size:11px;font-weight:400;color:#66594C'>科幻 · 悬疑 · 已更新 12 话 · JM 482103</div>
+        </div>
+        <div class='ty-row'>
+          <div class='ty-spec'><b>Num</b><span>12 / 600 · tabular</span></div>
+          <div class='ty-sample' style='font-family:var(--font-num);font-size:12px;font-weight:600;letter-spacing:.02em'>1.84 MB/s · 73% · 00:32 · JM 482103</div>
+        </div>
+        <div class='ds-note' style='margin-top:9px'>字体族：HarmonyOS Sans SC → MiSans → Microsoft YaHei UI；数字统一 Bahnschrift + tabular-nums</div>
+      </section>
+
+      <section class='ds-card'>
+        <div class='ds-head'><span class='ds-title'>形状与光影</span><span class='ds-sub'>Shape & Elevation</span></div>
+        <div class='shape-label' style='margin-top:0'>圆角 Radius</div>
+        <div class='shape-row'>
+          <div class='rad'><div class='rad__box' style='border-radius:4px'></div><div class='rad__txt'>4</div></div>
+          <div class='rad'><div class='rad__box' style='border-radius:8px'></div><div class='rad__txt'>8</div></div>
+          <div class='rad'><div class='rad__box' style='border-radius:10px'></div><div class='rad__txt'>10</div></div>
+          <div class='rad'><div class='rad__box' style='border-radius:12px'></div><div class='rad__txt'>12</div></div>
+          <div class='rad'><div class='rad__box' style='border-radius:14px'></div><div class='rad__txt'>14</div></div>
+          <div class='rad'><div class='rad__box' style='border-radius:999px'></div><div class='rad__txt'>999</div></div>
+        </div>
+        <div class='shape-label'>投影 Shadow</div>
+        <div class='shape-row'>
+          <div class='shad'><div class='shad__box' style='box-shadow:var(--shadow-1)'></div><div class='rad__txt'>shadow-1</div></div>
+          <div class='shad'><div class='shad__box' style='box-shadow:var(--shadow-2)'></div><div class='rad__txt'>shadow-2</div></div>
+          <div class='shad'><div class='shad__box' style='box-shadow:0 26px 60px -30px rgba(42,29,13,.5)'></div><div class='rad__txt'>shadow-3</div></div>
+        </div>
+        <div class='shape-label'>间距 Spacing</div>
+        <div class='shape-row'>
+          <div class='sp'><div class='sp__bar' style='width:4px'></div><div class='sp__txt'>4</div></div>
+          <div class='sp'><div class='sp__bar' style='width:6px'></div><div class='sp__txt'>6</div></div>
+          <div class='sp'><div class='sp__bar' style='width:8px'></div><div class='sp__txt'>8</div></div>
+          <div class='sp'><div class='sp__bar' style='width:10px'></div><div class='sp__txt'>10</div></div>
+          <div class='sp'><div class='sp__bar' style='width:12px'></div><div class='sp__txt'>12</div></div>
+          <div class='sp'><div class='sp__bar' style='width:14px'></div><div class='sp__txt'>14</div></div>
+          <div class='sp'><div class='sp__bar' style='width:18px'></div><div class='sp__txt'>18</div></div>
+          <div class='sp'><div class='sp__bar' style='width:24px'></div><div class='sp__txt'>24</div></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- C · 组件 -->
+    <div class='ds-row'>
+      <section class='ds-card'>
+        <div class='ds-head'><span class='ds-title'>按钮</span><span class='ds-sub'>Buttons</span></div>
+        <div class='btn-demo'>
+          <span class='btn btn--primary'>一键下载</span>
+          <span class='btn btn--secondary'>刷新</span>
+          <span class='btn btn--soft'>同步收藏夹</span>
+          <span class='btn btn--ghost'>取消</span>
+          <span class='btn btn--danger'>删除任务</span>
+          <span class='btn btn--primary is-disabled'>正在导出…</span>
+        </div>
+        <div class='ds-mini-label'>Small 30 · Medium 40 · Icon 28</div>
+        <div style='display:flex;gap:6px;align-items:center;margin-top:8px'>
+          <span class='icon-btn' title='打开目录'><svg class='ic'><use href='#i-folder'/></svg></span>
+          <span class='icon-btn' title='刷新'><svg class='ic'><use href='#i-refresh'/></svg></span>
+          <span class='icon-btn' title='更多'><svg class='ic'><use href='#i-more'/></svg></span>
+          <span class='icon-btn icon-btn--brand' title='下载'><svg class='ic'><use href='#i-download'/></svg></span>
+          <span class='ds-note' style='margin-left:auto'>每屏主操作只留一个</span>
+        </div>
+        <div class='ds-note' style='margin-top:auto;padding-top:10px'>主操作 Primary · 次级 Secondary · 强调 Soft · 危险 Danger 只出现在确认与批量删除</div>
+      </section>
+
+      <section class='ds-card'>
+        <div class='ds-head'><span class='ds-title'>输入与选择</span><span class='ds-sub'>Inputs & Controls</span></div>
+        <div class='search-box is-focus'>
+          <svg class='ic'><use href='#i-search'/></svg>
+          <span class='search-box__text'>星海拾遗</span>
+          <span class='search-box__clear'><svg class='ic'><use href='#i-x'/></svg></span>
+          <span class='kbd'>Enter</span>
+        </div>
+        <div style='display:flex;gap:8px;margin-top:8px'>
+          <span class='select-btn'>排序：最新 <svg class='ic'><use href='#i-chev'/></svg></span>
+          <span class='select-btn'>最新 <svg class='ic'><use href='#i-chev'/></svg></span>
+        </div>
+        <div style='display:flex;gap:8px;align-items:center;margin-top:9px'>
+          <div class='radio-seg'><span class='radio-seg__item is-active'>下载</span><span class='radio-seg__item'>导出</span></div>
+          <span class='checksq is-checked' style='margin-left:6px'><svg class='ic'><use href='#i-check'/></svg></span>
+          <span class='checksq'></span>
+        </div>
+        <div class='seg' style='margin-top:9px'>
+          <span class='seg__item is-active'>未完成 <span class='seg__num'>4</span></span>
+          <span class='seg__item'>已完成 <span class='seg__num'>12</span></span>
+          <span class='seg__item'>导出 <span class='seg__num'>2</span></span>
+        </div>
+        <div class='ds-note' style='margin-top:auto;padding-top:9px'>输入 / 下拉 40 · 分段 34 / 28 · 圆角 11 / 9 / 8</div>
+      </section>
+
+      <section class='ds-card'>
+        <div class='ds-head'><span class='ds-title'>状态与反馈</span><span class='ds-sub'>Status & Feedback</span></div>
+        <div style='display:flex;flex-wrap:wrap;gap:6px'>
+          <span class='state-pill state-pill--downloading'><svg class='ic'><use href='#i-cloud'/></svg>下载中</span>
+          <span class='state-pill state-pill--paused'><svg class='ic'><use href='#i-pause'/></svg>已暂停</span>
+          <span class='state-pill state-pill--pending'><svg class='ic'><use href='#i-clock'/></svg>排队中</span>
+          <span class='state-pill state-pill--done'><svg class='ic'><use href='#i-check'/></svg>已完成</span>
+          <span class='state-pill state-pill--failed'><svg class='ic'><use href='#i-warn'/></svg>失败</span>
+        </div>
+        <div class='pbar'><div class='bar'><div class='bar__fill' style='width:72%'></div></div><span class='task__pct'>72%</span></div>
+        <div class='pbar'><div class='bar'><div class='bar__fill' style='width:58%;background:linear-gradient(90deg,#E8B04A,#CF8F17)'></div></div><span class='task__pct'>58%</span></div>
+        <div class='pbar'><div class='bar'><div class='bar__fill' style='width:100%;background:linear-gradient(90deg,#43B783,#1F9E6B)'></div></div><span class='task__pct'>100%</span></div>
+        <div class='pbar'><div class='bar'><div class='bar__fill' style='width:34%;background:linear-gradient(90deg,#E46A6A,#D84848)'></div></div><span class='task__pct'>34%</span></div>
+        <div class='ds-note' style='margin-top:9px'>状态胶囊与进度条同色系；绿色仅表示“已完成”，橙色仅表示“进行中”。</div>
+        <div style='position:relative;margin-top:auto;padding-top:10px'>
+          <div class='toast' style='position:relative;right:auto;bottom:auto'>
+            <span class='toast__icon'><svg class='ic'><use href='#i-check'/></svg></span>
+            <span>已导出 PDF · 星海拾遗</span>
+            <span class='toast__action'>显示</span>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- D · 图标 + 组件拼装 -->
+    <div class='ds-row'>
+      <section class='ds-card' style='flex:1'>
+        <div class='ds-head'><span class='ds-title'>图标与封面</span><span class='ds-sub'>Icon & Cover</span></div>
+        <div class='icon-grid'>
+          <div class='icell'><span class='icell__box'><svg class='ic'><use href='#i-search'/></svg></span><span class='icell__cap'>搜索</span></div>
+          <div class='icell'><span class='icell__box'><svg class='ic'><use href='#i-bookmark'/></svg></span><span class='icell__cap'>收藏夹</span></div>
+          <div class='icell'><span class='icell__box'><svg class='ic'><use href='#i-calendar'/></svg></span><span class='icell__cap'>每周必看</span></div>
+          <div class='icell'><span class='icell__box'><svg class='ic'><use href='#i-library'/></svg></span><span class='icell__cap'>本地库存</span></div>
+          <div class='icell'><span class='icell__box'><svg class='ic'><use href='#i-book'/></svg></span><span class='icell__cap'>章节</span></div>
+          <div class='icell'><span class='icell__box'><svg class='ic'><use href='#i-download'/></svg></span><span class='icell__cap'>下载</span></div>
+          <div class='icell'><span class='icell__box'><svg class='ic'><use href='#i-zip'/></svg></span><span class='icell__cap'>导出</span></div>
+          <div class='icell'><span class='icell__box'><svg class='ic'><use href='#i-gear'/></svg></span><span class='icell__cap'>配置</span></div>
+          <div class='icell'><span class='icell__box'><svg class='ic'><use href='#i-clock'/></svg></span><span class='icell__cap'>日志</span></div>
+          <div class='icell'><span class='icell__box'><svg class='ic'><use href='#i-info'/></svg></span><span class='icell__cap'>关于</span></div>
+          <div class='icell'><span class='icell__box'><svg class='ic'><use href='#i-user'/></svg></span><span class='icell__cap'>用户</span></div>
+          <div class='icell'><span class='icell__box'><svg class='ic'><use href='#i-folder'/></svg></span><span class='icell__cap'>目录</span></div>
+          <div class='icell'><span class='icell__box'><svg class='ic'><use href='#i-refresh'/></svg></span><span class='icell__cap'>刷新</span></div>
+          <div class='icell'><span class='icell__box'><svg class='ic'><use href='#i-pause'/></svg></span><span class='icell__cap'>暂停</span></div>
+          <div class='icell'><span class='icell__box'><svg class='ic'><use href='#i-play'/></svg></span><span class='icell__cap'>继续</span></div>
+          <div class='icell'><span class='icell__box'><svg class='ic'><use href='#i-trash'/></svg></span><span class='icell__cap'>删除</span></div>
+        </div>
+        <div style='display:flex;align-items:center;gap:8px;margin-top:auto;padding-top:10px'>
+          <div class='cover cover--1 cover--sm'><span class='cover__no'>JM·4821</span><span class='cover__txt'>星海</span></div>
+          <div class='cover cover--3 cover--sm'><span class='cover__no'>JM·4832</span><span class='cover__txt'>夏日</span></div>
+          <div class='cover cover--5 cover--sm'><span class='cover__no'>JM·4836</span><span class='cover__txt'>蓝调</span></div>
+          <div class='ds-note' style='margin-left:6px;line-height:1.5'>封面只放竖排短标题与编号<br>缩略图 90 × 120 · 列表 56 × 74 · 任务 44 × 58</div>
+        </div>
+      </section>
+
+      <section class='ds-card' style='flex:1.65'>
+        <div class='ds-head'><span class='ds-title'>核心组件拼装</span><span class='ds-sub'>Composition</span><span class='ds-note' style='margin-left:auto'>任务卡与漫画卡共用同一栅格、圆角与描边</span></div>
+        <div style='display:flex;gap:12px;align-items:flex-start'>
+          <div class='task task--downloading' style='flex:1;min-width:0'>
+            <div class='mini-cover mini-cover--1 task__thumb'>星</div>
+            <div class='task__main'>
+              <div class='task__row1'>
+                <span class='task__title'>星海拾遗</span>
+                <span class='task__chapter'>第 84 话 · 终章观测记录</span>
+                <span class='state-pill state-pill--downloading'><svg class='ic'><use href='#i-cloud'/></svg>下载中</span>
+              </div>
+              <div class='task__progress-row'>
+                <div class='bar'><div class='bar__fill' style='width:72%'></div></div>
+                <span class='task__pct'>72%</span>
+              </div>
+              <div class='task__meta'><span><span class='num'>34/48</span> 张</span><span class='dot-sep'></span><span class='num'>1.84 MB/s</span><span class='dot-sep'></span><span>剩余 <span class='num'>00:32</span></span></div>
+            </div>
+            <div class='task__actions'>
+              <span class='mini-ic mini-ic--brand' title='暂停'><svg class='ic'><use href='#i-pause'/></svg></span>
+            </div>
+          </div>
+          <div class='comic-card' style='flex:1;min-width:0'>
+            <div class='cover cover--2'>
+              <span class='cover__no'>JM·4829</span>
+              <span class='cover__txt'>雨夜列车</span>
+              <span class='cover__en'>NIGHT TRAIN</span>
+            </div>
+            <div class='comic-card__body'>
+              <div class='comic-card__title'>雨夜列车与第七站台</div>
+              <div class='comic-card__author'><svg class='ic'><use href='#i-pen'/></svg>橘海月</div>
+              <div class='comic-card__tags'><span class='tag'>悬疑</span><span class='tag'>都市</span></div>
+              <div class='comic-card__foot'>
+                <span class='jm-id'>JM 482961</span>
+                <div class='card-actions'>
+                  <span class='icon-btn icon-btn--brand' title='一键下载'><svg class='ic'><use href='#i-download'/></svg></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class='ds-note' style='margin-top:auto;padding-top:10px'>任务卡：44 × 58 缩略图 · 6px 进度条 · 同色系状态胶囊　　漫画卡：90 × 120 封面 · 2 行标题 · 底部悬浮操作</div>
+      </section>
+    </div>
+  </div>
+
+  <footer class='board-foot'>
+    <span>JM Downloader · Visual Upgrade Concept · 2026</span>
+    <span>Artboard 04 / 04 · 1600 × 1400 · 方向 A</span>
+  </footer>
+</div>
+</body>
+</html>

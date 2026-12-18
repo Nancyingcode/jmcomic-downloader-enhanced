@@ -3,6 +3,7 @@ import { MessageReactive, NButton, NPopconfirm, useMessage } from 'naive-ui'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { commands, events, UpdateDownloadedComicsEvent } from '../../../bindings.ts'
 import { useStore } from '../../../store.ts'
+import { PhArrowClockwise } from '@phosphor-icons/vue'
 
 const message = useMessage()
 
@@ -200,9 +201,10 @@ function handleButtonClick() {
     </template>
 
     <template #trigger>
-      <n-button size="small" :loading="updating" :disabled="updating" @click="handleButtonClick">
+      <button type="button" class="ui-btn ui-btn--secondary ui-btn--sm" :disabled="updating" @click="handleButtonClick">
+        <PhArrowClockwise :size="14" :class="{ 'animate-spin': updating }" />
         {{ updateButtonText }}
-      </n-button>
+      </button>
     </template>
   </n-popconfirm>
 </template>

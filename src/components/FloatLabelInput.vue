@@ -1,82 +1,47 @@
 <script setup lang="ts">
-import { computed, ref, useTemplateRef } from 'vue'
-import { InputProps, NEl, NInput } from 'naive-ui'
+import { useTemplateRef } from 'vue'
+import { InputProps, NInput } from 'naive-ui'
 
-const props = withDefaults(
+// 标签改为固定显示在输入框上方，不再随焦点浮动，避免小尺寸下与输入内容重叠
+defineOptions({ inheritAttrs: false })
+
+withDefaults(
   defineProps<{
     label: string
     size?: InputProps['size']
     type?: InputProps['type']
     clearable?: InputProps['clearable']
+    placeholder?: string
   }>(),
-  {
-    size: 'medium',
-    type: 'text',
-    clearable: false,
-  },
+  { size: 'medium', type: 'text', clearable: false, placeholder: '' },
 )
 
 const value = defineModel<InputProps['value']>('value', { required: true })
-
-const focused = ref(false)
 const NInputRef = useTemplateRef('NInputRef')
-
-const floating = computed(() => value.value !== '' || focused.value)
-
-const translateY = computed(() => {
-  if (props.size === 'tiny') {
-    return 'translate-y-[-90%]'
-  } else if (props.size === 'small') {
-    return 'translate-y-[-120%]'
-  } else if (props.size === 'medium') {
-    return 'translate-y-[-140%]'
-  } else if (props.size === 'large') {
-    return 'translate-y-[-160%]'
-  }
-  return ''
-})
-
 defineExpose({ NInputRef })
 </script>
 
 <template>
-  <n-input
-    ref="NInputRef"
-    :size="size"
-    :type="type"
-    :clearable="clearable"
-    placeholder=""
-    v-model:value="value"
-    @focus="focused = true"
-    @blur="focused = false">
-    <template #prefix>
-      <n-el
-        tag="span"
-        :class="[
-          'float-label bg-white transition-all duration-200 ease-in-out',
-          floating ? `text-0.75rem px-0.5 ${translateY}` : '',
-        ]">
-        {{ label }}
-      </n-el>
-    </template>
-  </n-input>
+  <label class="fld">
+    <span class="fld__label">{{ label }}</span>
+    <n-input
+      ref="NInputRef"
+      v-bind="$attrs"
+      v-model:value="value"
+      :size="size"
+      :type="type"
+      :clearable="clearable"
+      :placeholder="placeholder" />
+  </label>
 </template>
 
 <style scoped>
-:deep(.n-input-wrapper) {
-  @apply overflow-visible flex items-center;
-}
-
-:deep(.n-input__prefix) {
-  @apply absolute leading-none z-2;
-}
-
-:deep(.n-input__input-el) {
-  @apply relative z-3;
-}
-
-.n-input--focus .float-label,
-.n-input:hover .float-label {
-  color: var(--primary-color);
+.fld { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.fld__label {
+  padding-left: 2px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--ink-500);
 }
 </style>
