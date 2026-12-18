@@ -1,12 +1,12 @@
 <p align="center">
-    <img src="https://github.com/user-attachments/assets/9d164ecc-e6ae-4e50-a497-b3ca79344ccf" style="align-self: center"/>
+    <img src="src-tauri/icons/icon.png" alt="JM 下载器" width="120" style="align-self: center"/>
 </p>
 
 # 📚 禁漫天堂下载器
 
 一个用于 18comic.vip 禁漫天堂 jmcomic 18comic 的多线程下载器，带图形界面，带收藏夹，**免费下载收费的漫画**，下载速度飞快。图形界面基于[Tauri](https://v2.tauri.app/start/)
 
-🔽 在[Release页面](https://github.com/lanyeeee/jmcomic-downloader/releases)可以直接下载
+🔽 在[Release页面](https://github.com/Nancyingcode/jmcomic-downloader-enhanced/releases)可以直接下载
 
 **如果本项目对你有帮助，欢迎点个 Star⭐ 支持！你的支持是我持续更新维护的动力🙏**
 
@@ -22,15 +22,15 @@
 - **本地库存**：修复重复版本；加载完成前显示加载态；列表行区分框选态与勾选态。
 - **发布构建**：启用 `custom-protocol` 特性内嵌前端资源（`cargo build --release --features custom-protocol` 或 `pnpm tauri build`），缺少该特性时界面会连接 `devUrl` 报错。
 
-视觉升级高保真视觉稿（方向 A，1600×1000 / 1600×1400）：
+视觉升级高保真视觉稿（1600×1400）：
 
-![主界面 · 搜索与下载队列](docs/visual-upgrade/visuals/01-main-search.png)
+![视觉规范板 · Design Tokens 与组件](docs/visual-upgrade/visuals/04-design-system.png)
 
-其余视觉稿（章节详情 · 导出队列、本地库存 · 收藏夹、视觉规范板）与重新出图命令见 [docs/visual-upgrade/README.md](docs/visual-upgrade/README.md)。
+其余视觉稿（主界面 · 搜索与下载队列、章节详情 · 导出队列、本地库存 · 收藏夹）与重新出图命令见 [docs/visual-upgrade/README.md](docs/visual-upgrade/README.md)。
 
 # 🖥️ 图形界面
 
-![image](https://github.com/user-attachments/assets/2ec6e5f9-a211-4325-8671-0a15f4bcba6c)
+![主界面 · 搜索与下载队列](docs/visual-upgrade/visuals/01-main-search.png)
 
 # 📖 使用方法
 
@@ -47,9 +47,21 @@
 3. 在`章节详情`勾选要下载的章节，点击`下载勾选章节`按钮开始下载
 4. 下载完成后点击`打开下载目录`按钮查看结果
 
-📹 下面的视频是完整使用流程，**没有H内容，请放心观看**
+# ✨ 主要功能
 
-https://github.com/user-attachments/assets/46096bd9-1fde-4474-b297-0f4389dbe770
+- **漫画搜索**：关键词搜索、排序、分页浏览，点击漫画卡片进入章节详情。
+- **收藏夹**：登录后同步收藏夹，支持自动重新登录；登录态下顶栏显示用户菜单与登出入口。
+- **每周必看**：按时期浏览每周必看漫画列表。
+- **章节详情与下载**：支持框选、右键菜单、双击暂停/继续；章节区分未下载、已勾选、下载中、已下载四种状态。
+- **任务中心**：右栏集中显示未完成 / 已完成 / 导出队列，进度条、状态胶囊与速度统一展示，支持批量操作与打开下载目录。
+- **本地库存**：统一管理已下载漫画，区分重复版本，支持导出 CBZ / PDF、打开目录。
+- **视觉升级（enhanced）**：暖纸阅览室主题、顶栏导航、左右双面板布局与沉浸式自绘标题栏。
+
+使用流程示意：
+
+![章节详情 · 章节勾选与导出队列](docs/visual-upgrade/visuals/02-chapter-export.png)
+
+![本地库存 · 收藏夹](docs/visual-upgrade/visuals/03-library-favorite.png)
 
 # ❓ 常见问题
 
@@ -103,7 +115,19 @@ pnpm tauri build
 
 # 🤝 提交PR
 
-**PR请基于`develop`分支开发，并提交至`develop`分支**
+本仓库是个人 Fork，长期分支为 `main`（跟随上游同步，只接收上游已合并内容）和 `enhanced`（个人定制集成分支，默认开发分支），没有 `develop` 分支。向本仓库提交的 PR 目标是 `enhanced`；向原项目 [lanyeeee/jmcomic-downloader](https://github.com/lanyeeee/jmcomic-downloader) 提交的 PR 目标仍是 `develop`。
+
+### 向本仓库提交 PR
+
+- **分支**：从最新 `enhanced` 切出 `feat/enhanced/<slug>` 或 `fix/enhanced/<slug>`，完成后合回 `enhanced`；一个分支只做一件事。
+- **基线**：个人定制只进入 `enhanced`，不提交到 `main`，也不把 `enhanced` 合并进 `main`。
+- **提交信息**：使用中文，沿用 `feat:`、`fix:`、`docs:` 等前缀，提交保持原子化。
+- **提交前自检**：`git status --short` 无未提交改动；分支基于最新 `enhanced`；按改动范围执行 `pnpm build`、`cargo check` 等检查；发布构建需启用 `custom-protocol` 特性（`pnpm tauri build` 或 `cargo build --release --features custom-protocol`）。
+- **PR 描述**：写清改动摘要、影响范围、实际执行的检查与未执行的检查及原因。
+
+### 向上游提交 PR
+
+**向上游提交的 PR 请基于 `develop` 分支开发，并提交至 `develop` 分支**；来源分支使用 `fix/upstream/<slug>` 或 `feat/upstream/<slug>`，从干净的 `main` 切出，只包含可上游化的改动，不带入 `enhanced` 的专有配置。
 
 **如果想新加一个功能，请先开个`issue`或`discussion`讨论一下，避免无效工作**
 
