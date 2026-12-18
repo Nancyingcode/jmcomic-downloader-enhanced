@@ -12,6 +12,7 @@ const store = useStore()
 
 const props = defineProps<{
   reload: () => void
+  reloading: boolean
 }>()
 
 const chapterPaneMode = defineModel<ChapterPaneMode>('chapterPaneMode', { required: true })
@@ -174,6 +175,15 @@ function isChapterSelectable(chapter: ChapterInfo) {
   return !isDownloadingChapter(chapter) && !isDownloadedChapter(chapter)
 }
 
+const newChapterCount = computed(() => chapterInfos.value.filter((chapter) => isChapterSelectable(chapter)).length)
+
+function checkNewChapters() {
+  const newChapterIds = chapterInfos.value
+    .filter((chapter) => isChapterSelectable(chapter))
+    .map((chapter) => chapter.chapterId)
+  checkedIds.value = new Set(newChapterIds)
+}
+
 const ChapterCheckbox = defineComponent({
   name: 'ChapterCheckbox',
   props: {
@@ -218,7 +228,15 @@ const ChapterCheckbox = defineComponent({
         <n-radio-button value="download">下载</n-radio-button>
         <n-radio-button value="export">导出</n-radio-button>
       </n-radio-group>
-      <n-button class="ml-auto" size="small" @click="props.reload">刷新</n-button>
+      <n-button
+        class="ml-auto"
+        size="small"
+        :loading="props.reloading"
+        :disabled="props.reloading"
+        @click="props.reload">
+        刷新
+      </n-button>
+      <n-button size="small" :disabled="newChapterCount === 0" @click="checkNewChapters">勾选新内容</n-button>
       <n-button size="small" type="primary" @click="downloadCheckedChapters">下载勾选章节</n-button>
     </div>
 

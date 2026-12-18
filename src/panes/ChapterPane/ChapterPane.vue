@@ -6,13 +6,16 @@ import { PhFolderOpen } from '@phosphor-icons/vue'
 import IconButton from '../../components/IconButton.vue'
 import ChapterDownloadPanel from './components/ChapterDownloadPanel.vue'
 import ChapterExportPanel from './components/ChapterExportPanel.vue'
-import { NEmpty } from 'naive-ui'
+import { NEmpty, useMessage } from 'naive-ui'
 
 export type ChapterPaneMode = 'download' | 'export'
 
 const store = useStore()
 
+const message = useMessage()
+
 const chapterPaneMode = ref<ChapterPaneMode>('download')
+const reloading = ref(false)
 
 watch(
   () => store.pickedComic,
@@ -22,17 +25,29 @@ watch(
 )
 
 async function reloadPickedComic() {
-  if (store.pickedComic === undefined) {
+  if (store.pickedComic === undefined || reloading.value) {
     return
   }
 
-  const result = await commands.getComic(store.pickedComic.id)
-  if (result.status === 'error') {
-    console.error(result.error)
-    return
-  }
+  reloading.value = true
+  const loadingMessage = message.loading('正在刷新漫画信息', { duration: 0 })
+  try {
+    const result = await commands.getComic(store.pickedComic.id)
+    if (result.status === 'error') {
+      console.error(result.error)
+      loadingMessage.type = 'error'
+      loadingMessage.content = `刷新漫画信息失败：${result.error.message}`
+      setTimeout(() => loadingMessage.destroy(), 3000)
+      return
+    }
 
-  store.pickedComic = result.data
+    store.pickedComic = result.data
+    loadingMessage.type = 'success'
+    loadingMessage.content = '刷新漫画信息成功'
+    setTimeout(() => loadingMessage.destroy(), 1500)
+  } finally {
+    reloading.value = false
+  }
 }
 
 async function showComicDownloadDirInFileManager() {
@@ -60,8 +75,13 @@ async function showComicDownloadDirInFileManager() {
       <ChapterDownloadPanel
         v-if="chapterPaneMode === 'download'"
         v-model:chapter-pane-mode="chapterPaneMode"
-        :reload="reloadPickedComic" />
-      <ChapterExportPanel v-else v-model:chapter-pane-mode="chapterPaneMode" :reload="reloadPickedComic" />
+        :reload="reloadPickedComic"
+        :reloading="reloading" />
+      <ChapterExportPanel
+        v-else
+        v-model:chapter-pane-mode="chapterPaneMode"
+        :reload="reloadPickedComic"
+        :reloading="reloading" />
 
       <div class="flex p-2 pt-0">
         <img

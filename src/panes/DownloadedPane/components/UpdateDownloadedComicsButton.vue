@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { MessageReactive, NButton, NPopconfirm, useMessage } from 'naive-ui'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { commands, events, UpdateDownloadedComicsEvent } from '../../../bindings.ts'
 import { useStore } from '../../../store.ts'
 
@@ -13,21 +13,50 @@ const popConfirmShowing = ref<boolean>(false)
 const rejectCooldown = ref<number>(0)
 const rejectButtonDisabled = computed(() => rejectCooldown.value > 0)
 
-const countdownInterval = ref<ReturnType<typeof setInterval>>(setInterval(() => {}, 1000))
+const countdownInterval = ref<ReturnType<typeof setInterval>>()
 
 type ProgressData = Extract<UpdateDownloadedComicsEvent, { event: 'CreateDownloadTasksStart' }>['data'] & {
   progressMessage: MessageReactive
 }
 
 const progresses = ref<Map<number, ProgressData>>(new Map())
+const updating = ref(false)
+const updateCurrent = ref(0)
+const updateTotal = ref(0)
+const updateButtonText = computed(() => {
+  if (!updating.value) {
+    return '更新库存'
+  }
+  if (updateTotal.value === 0) {
+    return '正在更新...'
+  }
+  return `更新中 ${updateCurrent.value}/${updateTotal.value}`
+})
+
 let updateMessage: MessageReactive | undefined
+let unListenUpdateEvent: (() => void) | undefined
+
+function clearProgressMessages() {
+  updateMessage?.destroy()
+  updateMessage = undefined
+  progresses.value.forEach((progress) => {
+    progress.progressMessage.destroy()
+  })
+  progresses.value.clear()
+}
 
 onMounted(async () => {
-  await events.updateDownloadedComicsEvent.listen(async ({ payload: updateEvent }) => {
+  unListenUpdateEvent = await events.updateDownloadedComicsEvent.listen(async ({ payload: updateEvent }) => {
     if (updateEvent.event === 'GetComicStart') {
-      updateMessage = message.loading(`正在获取已下载漫画的最新数据`, { duration: 0 })
+      updating.value = true
+      updateCurrent.value = 0
+      updateTotal.value = updateEvent.data.total
+      updateMessage?.destroy()
+      updateMessage = message.loading(`正在获取已下载漫画的最新数据(0/${updateTotal.value})`, { duration: 0 })
     } else if (updateEvent.event === 'GetComicProgress' && updateMessage !== undefined) {
       const { current, total } = updateEvent.data
+      updateCurrent.value = current
+      updateTotal.value = total
       updateMessage.content = `正在获取已下载漫画的最新数据(${current}/${total})`
     } else if (updateEvent.event === 'CreateDownloadTasksStart') {
       const { comicId, comicTitle, current, total } = updateEvent.data
@@ -62,19 +91,48 @@ onMounted(async () => {
           progresses.value.delete(comicId)
         }, 3000)
       }
-    } else if (updateEvent.event === 'GetComicEnd' && updateMessage !== undefined) {
-      updateMessage.type = 'success'
-      updateMessage.content = '已获取所有已下载漫画的最新数据，并为需要更新的章节创建了下载任务'
-      setTimeout(() => {
-        updateMessage?.destroy()
+    } else if (updateEvent.event === 'GetComicEnd') {
+      updating.value = false
+      if (updateMessage !== undefined) {
+        const finishedMessage = updateMessage
         updateMessage = undefined
-      }, 5000)
+        finishedMessage.type = 'success'
+        finishedMessage.content = '已获取所有已下载漫画的最新数据，并为需要更新的章节创建了下载任务'
+        setTimeout(() => {
+          finishedMessage.destroy()
+        }, 5000)
+      }
     }
   })
 })
 
+onUnmounted(() => {
+  unListenUpdateEvent?.()
+  if (countdownInterval.value !== undefined) {
+    clearInterval(countdownInterval.value)
+  }
+  clearProgressMessages()
+})
+
+async function runUpdate() {
+  updating.value = true
+  updateCurrent.value = 0
+  updateTotal.value = 0
+
+  const result = await commands.updateDownloadedComics()
+  if (result.status === 'error') {
+    console.error(result.error)
+    updating.value = false
+    clearProgressMessages()
+    message.error(`更新库存失败：${result.error.message}`)
+    return
+  }
+
+  updating.value = false
+}
+
 async function agree() {
-  if (store.config === undefined) {
+  if (store.config === undefined || updating.value) {
     return
   }
 
@@ -84,35 +142,26 @@ async function agree() {
 
   popConfirmShowing.value = false
 
-  const result = await commands.updateDownloadedComics()
-  if (result.status === 'error') {
-    console.error(result.error)
-    updateMessage?.destroy()
-    progresses.value.forEach((progress) => {
-      progress.progressMessage.destroy()
-    })
-    progresses.value.clear()
-    return
-  }
+  await runUpdate()
 }
 
 async function reject() {
-  popConfirmShowing.value = false
-  const result = await commands.updateDownloadedComics()
-  if (result.status === 'error') {
-    console.error(result.error)
-    updateMessage?.destroy()
-    progresses.value.forEach((progress) => {
-      progress.progressMessage.destroy()
-    })
-    progresses.value.clear()
+  if (updating.value) {
     return
   }
+
+  popConfirmShowing.value = false
+
+  await runUpdate()
 }
 
 function handleButtonClick() {
+  if (updating.value) {
+    popConfirmShowing.value = false
+    return
+  }
   // 清理可能存在的旧计时器
-  if (countdownInterval.value) {
+  if (countdownInterval.value !== undefined) {
     clearInterval(countdownInterval.value)
   }
   rejectCooldown.value = 10
@@ -120,7 +169,10 @@ function handleButtonClick() {
   countdownInterval.value = setInterval(() => {
     rejectCooldown.value -= 1
     if (rejectCooldown.value <= 0) {
-      clearInterval(countdownInterval.value)
+      if (countdownInterval.value !== undefined) {
+        clearInterval(countdownInterval.value)
+        countdownInterval.value = undefined
+      }
     }
   }, 1000)
 }
@@ -140,15 +192,17 @@ function handleButtonClick() {
     </div>
 
     <template #action>
-      <n-button size="small" :disabled="rejectButtonDisabled" @click="reject">
+      <n-button size="small" :disabled="rejectButtonDisabled || updating" @click="reject">
         <span v-if="rejectButtonDisabled">不调整直接下载 ({{ rejectCooldown }})</span>
         <span v-else>不调整直接下载</span>
       </n-button>
-      <n-button size="small" type="primary" @click="agree">调整并下载</n-button>
+      <n-button size="small" type="primary" :disabled="updating" @click="agree">调整并下载</n-button>
     </template>
 
     <template #trigger>
-      <n-button size="small" @click="handleButtonClick">更新库存</n-button>
+      <n-button size="small" :loading="updating" :disabled="updating" @click="handleButtonClick">
+        {{ updateButtonText }}
+      </n-button>
     </template>
   </n-popconfirm>
 </template>

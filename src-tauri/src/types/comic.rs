@@ -282,9 +282,14 @@ impl Comic {
         }
 
         let author = self.author.join(", ");
-        let mut first_chapter_download_dir = None;
+        // 已存在的漫画目录不能按当前标题重新拼接，否则标题变化后新增章节会落到第二个目录
+        let existing_comic_download_dir = self.comic_download_dir.clone();
 
         for chapter_info in &mut self.chapter_infos {
+            if chapter_info.chapter_download_dir.is_some() {
+                continue;
+            }
+
             let chapter_title = &chapter_info.chapter_title;
 
             let dir_fmt_params = DirFmtParams {
@@ -296,29 +301,40 @@ impl Comic {
                 order: chapter_info.order,
             };
 
-            let chapter_download_dir =
+            let generated_chapter_download_dir =
                 ChapterInfo::get_chapter_download_dir_by_fmt(app, &dir_fmt_params)
                     .wrap_err(format!("章节`{chapter_title}`根据fmt获取章节下载目录失败"))?;
 
-            if first_chapter_download_dir.is_none() {
-                first_chapter_download_dir = Some(chapter_download_dir.clone());
-            }
+            let chapter_download_dir = match &existing_comic_download_dir {
+                Some(comic_download_dir) => {
+                    let chapter_download_dir_name = generated_chapter_download_dir
+                        .file_name()
+                        .ok_or_eyre(format!(
+                            "获取`{}`的目录名失败",
+                            generated_chapter_download_dir.display()
+                        ))?;
+                    comic_download_dir.join(chapter_download_dir_name)
+                }
+                None => generated_chapter_download_dir,
+            };
 
             chapter_info.chapter_download_dir = Some(chapter_download_dir);
         }
 
-        let Some(first_chapter_download_dir) = first_chapter_download_dir else {
-            return Err(eyre!(
-                "处理完所有章节后first_chapter_download_dir仍然为None"
-            ));
-        };
-
-        let comic_download_dir = first_chapter_download_dir.parent().ok_or_eyre(format!(
-            "第一个章节下载目录`{}`没有父目录",
-            first_chapter_download_dir.display()
-        ))?;
-
-        self.comic_download_dir = Some(comic_download_dir.to_path_buf());
+        if self.comic_download_dir.is_none() {
+            let first_chapter_download_dir = self
+                .chapter_infos
+                .iter()
+                .find_map(|chapter| chapter.chapter_download_dir.as_ref())
+                .ok_or_eyre("所有章节的`chapter_download_dir`字段都为`None`")?;
+            let comic_download_dir = first_chapter_download_dir
+                .parent()
+                .ok_or_eyre(format!(
+                    "第一个章节下载目录`{}`没有父目录",
+                    first_chapter_download_dir.display()
+                ))?;
+            self.comic_download_dir = Some(comic_download_dir.to_path_buf());
+        }
 
         Ok(())
     }

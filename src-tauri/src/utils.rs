@@ -1,4 +1,8 @@
-use std::{collections::HashMap, path::PathBuf};
+use std::{
+    collections::HashMap,
+    path::PathBuf,
+    time::SystemTime,
+};
 
 use eyre::{OptionExt, WrapErr};
 use tauri::AppHandle;
@@ -37,10 +41,10 @@ pub fn md5_hex(data: &str) -> String {
 
 #[instrument(level = "error", skip_all)]
 pub fn create_id_to_dir_map(app: &AppHandle) -> eyre::Result<HashMap<i64, PathBuf>> {
-    let mut id_to_dir_map: HashMap<i64, PathBuf> = HashMap::new();
+    let mut id_to_dir_with_modify_time: HashMap<i64, (PathBuf, SystemTime)> = HashMap::new();
     let download_dir = app.get_config().read().download_dir.clone();
     if !download_dir.exists() {
-        return Ok(id_to_dir_map);
+        return Ok(HashMap::new());
     }
 
     for entry in WalkDir::new(&download_dir)
@@ -64,11 +68,28 @@ pub fn create_id_to_dir_map(app: &AppHandle) -> eyre::Result<HashMap<i64, PathBu
 
         let parent = path
             .parent()
-            .ok_or_eyre(format!("`{}`没有父目录", path.display()))?;
+            .ok_or_eyre(format!("`{}`没有父目录", path.display()))?
+            .to_path_buf();
 
-        id_to_dir_map.entry(id).or_insert(parent.to_path_buf());
+        let modify_time = path
+            .metadata()
+            .and_then(|metadata| metadata.modified())
+            .wrap_err(format!("获取`{}`的修改时间失败", path.display()))?;
+
+        // 同一漫画存在多个历史目录时，与本地库存保持一致，保留元数据最新的目录
+        let should_replace = match id_to_dir_with_modify_time.get(&id) {
+            Some((_, existing_modify_time)) => modify_time > *existing_modify_time,
+            None => true,
+        };
+        if should_replace {
+            id_to_dir_with_modify_time.insert(id, (parent, modify_time));
+        }
     }
-    Ok(id_to_dir_map)
+
+    Ok(id_to_dir_with_modify_time
+        .into_iter()
+        .map(|(id, (dir, _))| (id, dir))
+        .collect())
 }
 
 #[instrument(level = "error", skip_all, fields(aid = aid))]

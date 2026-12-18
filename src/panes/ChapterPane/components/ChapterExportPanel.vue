@@ -13,6 +13,7 @@ const store = useStore()
 
 const props = defineProps<{
   reload: () => void
+  reloading: boolean
 }>()
 
 const chapterPaneMode = defineModel<ChapterPaneMode>('chapterPaneMode', { required: true })
@@ -283,7 +284,14 @@ const ChapterCheckbox = defineComponent({
           </div>
         </div>
       </n-popover>
-      <n-button class="ml-auto" size="small" @click="props.reload">刷新</n-button>
+      <n-button
+        class="ml-auto"
+        size="small"
+        :loading="props.reloading"
+        :disabled="props.reloading"
+        @click="props.reload">
+        刷新
+      </n-button>
       <n-button size="small" type="primary" @click="exportCbz">导出cbz</n-button>
       <n-button size="small" type="primary" @click="exportPdf">导出pdf</n-button>
     </div>
