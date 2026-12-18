@@ -18,6 +18,8 @@ export const useStore = defineStore('store', () => {
   const downloadSpeed = ref<string>('')
   // ExportProgresses 内部维护导出 Map，这里只同步数量给任务中心分段计数
   const exportProgressCount = ref<number>(0)
+  // 顶栏同步状态读取；配置读取或保存成功后写入时间戳
+  const lastSyncedAt = ref<number>()
 
   return {
     config,
@@ -32,5 +34,6 @@ export const useStore = defineStore('store', () => {
     downloadedComics,
     downloadSpeed,
     exportProgressCount,
+    lastSyncedAt,
   }
 })
