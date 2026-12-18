@@ -11,6 +11,10 @@ edition = "2021"
 name = "jmcomic_downloader_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+[features]
+# 生产构建必须启用该特性以嵌入 dist 前端资源；缺少时 tauri-build 会走 devUrl(localhost:5005) 导致界面报连接被拒绝
+custom-protocol = ["tauri/custom-protocol"]
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
