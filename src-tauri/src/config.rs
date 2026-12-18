@@ -123,8 +123,8 @@ impl Config {
             img_download_interval_sec: 0,
             download_all_favorites_interval_sec: 0,
             update_downloaded_comics_interval_sec: 0,
-            api_domain_mode: ApiDomainMode::Domain2,
-            custom_api_domain: API_DOMAIN_2.to_string(),
+            api_domain_mode: ApiDomainMode::Domain3,
+            custom_api_domain: API_DOMAIN_3.to_string(),
             should_download_cover: true,
             create_pdf_concurrency: cpu_core_num,
             enable_merge_pdf: true,
@@ -136,8 +136,8 @@ impl Config {
 #[derive(Default, Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
 pub enum ApiDomainMode {
     Domain1,
-    #[default]
     Domain2,
+    #[default]
     Domain3,
     Domain4,
     Domain5,
