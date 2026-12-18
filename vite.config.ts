@@ -8,8 +8,8 @@ import vueDevTools from 'vite-plugin-vue-devtools'
 const host = process.env.TAURI_DEV_HOST
 
 // https://vitejs.dev/config/
-export default defineConfig(async () => ({
-  plugins: [vue(), UnoCSS(), vueJsx(), vueDevTools()],
+export default defineConfig(({ command }) => ({
+  plugins: [vue(), UnoCSS(), vueJsx(), command === 'serve' && vueDevTools()],
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //
