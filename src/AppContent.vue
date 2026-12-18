@@ -1,5 +1,5 @@
 <script setup lang="tsx">
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { commands } from './bindings.ts'
 import { NAvatar, NButton, NIcon, NTabPane, NTabs, useMessage } from 'naive-ui'
 import LoginDialog from './dialogs/LoginDialog.vue'
@@ -8,7 +8,7 @@ import ChapterPane from './panes/ChapterPane/ChapterPane.vue'
 import ProgressesPane from './panes/ProgressesPane/ProgressesPane.vue'
 import FavoritePane from './panes/FavoritePane.vue'
 import AboutDialog from './dialogs/AboutDialog.vue'
-import { PhInfo, PhUser, PhClockCounterClockwise } from '@phosphor-icons/vue'
+import { PhInfo, PhUser, PhSignOut, PhClockCounterClockwise } from '@phosphor-icons/vue'
 import DownloadedPane from './panes/DownloadedPane/DownloadedPane.vue'
 import { useStore } from './store.ts'
 import LogDialog from './dialogs/LogDialog.vue'
@@ -21,6 +21,18 @@ const message = useMessage()
 const loginDialogShowing = ref<boolean>(false)
 const aboutDialogShowing = ref<boolean>(false)
 const logViewerShowing = ref<boolean>(false)
+
+const isLoggedIn = computed<boolean>(() => store.userProfile !== undefined)
+
+function logout() {
+  store.userProfile = undefined
+  store.getFavoriteResult = undefined
+  if (store.config !== undefined) {
+    store.config.username = ''
+    store.config.password = ''
+  }
+  message.success('已登出')
+}
 
 watch(
   () => store.config,
@@ -80,13 +92,21 @@ onMounted(async () => {
     </n-tabs>
     <div class="w-1/2 overflow-auto flex flex-col">
       <div class="flex px-2 gap-1">
-        <n-button type="primary" @click="loginDialogShowing = true">
+        <n-button v-if="!isLoggedIn" type="primary" @click="loginDialogShowing = true">
           <template #icon>
             <n-icon>
               <PhUser />
             </n-icon>
           </template>
           登录
+        </n-button>
+        <n-button v-else @click="logout">
+          <template #icon>
+            <n-icon>
+              <PhSignOut />
+            </n-icon>
+          </template>
+          登出
         </n-button>
         <n-button @click="logViewerShowing = true">
           <template #icon>

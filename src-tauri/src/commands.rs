@@ -171,9 +171,37 @@ pub async fn get_favorite_folder(
 ) -> CommandResult<GetFavoriteResult> {
     let jm_client = app.get_jm_client();
 
-    let get_favorite_resp_data = jm_client
-        .get_favorite_folder(folder_id, page, sort)
-        .await
+    let mut get_favorite_resp_result = jm_client
+        .get_favorite_folder(folder_id, page, sort.clone())
+        .await;
+
+    // 切换 API 线路后 Cookie 不会跨域名携带，收藏夹可能返回 401/403，用已保存的账号重新登录后再重试一次
+    let should_retry_with_relogin = match &get_favorite_resp_result {
+        Ok(_) => false,
+        Err(err) => {
+            let message = err.to_string();
+            message.contains("状态码(401") || message.contains("状态码(403")
+        }
+    };
+    if should_retry_with_relogin {
+        let (username, password) = {
+            let config_state = app.get_config();
+            let config = config_state.read();
+            (config.username.clone(), config.password.clone())
+        };
+        let can_auto_relogin = !username.is_empty() && !password.is_empty();
+        if can_auto_relogin {
+            jm_client
+                .login(&username, &password)
+                .await
+                .map_err(|err| CommandError::from("获取收藏夹失败", err))?;
+            get_favorite_resp_result = jm_client
+                .get_favorite_folder(folder_id, page, sort.clone())
+                .await;
+        }
+    }
+
+    let get_favorite_resp_data = get_favorite_resp_result
         .map_err(|err| CommandError::from("获取收藏夹失败", err))?;
 
     let get_favorite_result = GetFavoriteResult::from_resp_data(&app, get_favorite_resp_data)
@@ -661,9 +689,9 @@ pub fn get_downloaded_comics(app: AppHandle) -> Vec<Comic> {
                 .map(|path| format!("`{}`", path.display()))
                 .collect::<Vec<String>>()
                 .join(", ");
-            // 如果有重复的漫画，打印错误信息
+            // 同一漫画的多个历史版本已自动去重，只写警告日志，避免触发错误弹窗
             let comic_title = &comics[0].name;
-            let err_title = "获取已下载漫画的过程中遇到错误";
+            let err_title = "获取已下载漫画时发现多个版本，已自动保留最新版本";
             let message = eyre!("所有版本路径: [{dir_paths_string}]")
                 .wrap_err(format!(
                     "此次获取已下载漫画的结果中只保留版本`{}`",
@@ -673,7 +701,7 @@ pub fn get_downloaded_comics(app: AppHandle) -> Vec<Comic> {
                     "漫画`{comic_title}`在下载目录里有多个版本，请手动处理，只保留一个版本"
                 ))
                 .to_message();
-            tracing::error!(err_title, message);
+            tracing::warn!(err_title, message);
         }
         // 取第一个作为保留的漫画
         let chosen_comic = comics.remove(0);

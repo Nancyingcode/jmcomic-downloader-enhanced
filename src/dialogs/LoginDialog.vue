@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { commands } from '../bindings.ts'
 import { NButton, NCheckbox, NDialog, NModal, NTooltip, useMessage } from 'naive-ui'
 import FloatLabelInput from '../components/FloatLabelInput.vue'
@@ -14,6 +14,16 @@ const showing = defineModel<boolean>('showing', { required: true })
 const username = ref<string>(store.config?.username ?? '')
 const password = ref<string>(store.config?.password ?? '')
 const remember = ref<boolean>(username.value !== '' && password.value !== '')
+
+// 登出会清空配置中保存的账号密码，打开登录框时从最新配置同步，避免显示已清空的旧输入
+watch(showing, (isShowing) => {
+  if (!isShowing || store.config === undefined) {
+    return
+  }
+  username.value = store.config.username
+  password.value = store.config.password
+  remember.value = username.value !== '' && password.value !== ''
+})
 
 async function onLogin() {
   if (store.config === undefined) {

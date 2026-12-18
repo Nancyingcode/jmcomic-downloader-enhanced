@@ -5,7 +5,7 @@ import DownloadedComicCard from './components/DownloadedComicCard.vue'
 import { open } from '@tauri-apps/plugin-dialog'
 import { PhFolderOpen } from '@phosphor-icons/vue'
 import { useStore } from '../../store.ts'
-import { DropdownOption, NButton, NDropdown, NIcon, NInput, NInputGroup, NInputGroupLabel, NPagination } from 'naive-ui'
+import { DropdownOption, NButton, NDropdown, NIcon, NInput, NInputGroup, NInputGroupLabel, NPagination, NSpin } from 'naive-ui'
 import { PartialSelectionOptions, SelectionArea, SelectionEvent } from '@viselect/vue'
 import { PhChecks, PhCheck, PhX } from '@phosphor-icons/vue'
 import UpdateDownloadedComicsButton from './components/UpdateDownloadedComicsButton.vue'
@@ -25,6 +25,8 @@ const selectionAreaRef = useTemplateRef('selectionAreaRef')
 const PAGE_SIZE = 20
 // 当前页码
 const currentPage = ref<number>(1)
+// 本地库存数据返回前显示 loading，避免误显示空列表
+const loading = ref<boolean>(false)
 // 总页数
 const pageCount = computed<number>(() => {
   if (store.downloadedComics.length === 0) {
@@ -60,7 +62,12 @@ watch(
       return
     }
 
-    store.downloadedComics = await commands.getDownloadedComics()
+    loading.value = true
+    try {
+      store.downloadedComics = await commands.getDownloadedComics()
+    } finally {
+      loading.value = false
+    }
   },
   { immediate: true },
 )
@@ -258,22 +265,28 @@ function useDropdown() {
       <n-button class="ml-auto" type="primary" size="small" @click="exportCbz">导出cbz</n-button>
       <n-button type="primary" size="small" @click="exportPdf">导出pdf</n-button>
     </div>
-    <SelectionArea ref="selectionAreaRef" :options="selectionOptions" @move="updateSelectedIds" @start="unselectAll" />
-    <div
-      class="flex flex-col overflow-auto box-border px-2 downloaded-pane-selection-container mb-2"
-      @contextmenu="showDropdown">
-      <DownloadedComicCard
-        v-for="comic in currentPageComics"
-        :key="comic.id"
-        :data-key="comic.id"
-        :class="['selectable mb-2', selectedIds.has(comic.id) ? 'selected shadow-md' : 'hover:bg-gray-1']"
-        :comic="comic"
-        :checkbox-checked="checkboxChecked"
-        :handle-checkbox-click="handleCheckboxClick"
-        :handle-context-menu="handleContextMenu" />
+    <div v-if="loading" class="flex flex-1 items-center justify-center">
+      <n-spin size="large" />
     </div>
+    <template v-else>
+      <SelectionArea ref="selectionAreaRef" :options="selectionOptions" @move="updateSelectedIds" @start="unselectAll" />
+      <div
+        class="flex flex-col overflow-auto box-border px-2 downloaded-pane-selection-container mb-2"
+        @contextmenu="showDropdown">
+        <DownloadedComicCard
+          v-for="comic in currentPageComics"
+          :key="comic.id"
+          :data-key="comic.id"
+          :class="['selectable mb-2', selectedIds.has(comic.id) ? 'selected shadow-md' : 'hover:bg-gray-1']"
+          :comic="comic"
+          :checkbox-checked="checkboxChecked"
+          :handle-checkbox-click="handleCheckboxClick"
+          :handle-context-menu="handleContextMenu" />
+      </div>
+    </template>
 
     <n-pagination
+      v-if="!loading"
       class="box-border p-2 pt-0 mt-auto"
       :page-count="pageCount"
       :page="currentPage"
