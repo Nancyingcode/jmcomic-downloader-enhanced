@@ -11,7 +11,9 @@ pub struct GetUserProfileRespData {
     pub email: String,
     pub emailverified: String,
     pub photo: String,
-    pub fname: String,
+    // 部分线路返回的数据不含该字段，设为可选避免反序列化失败
+    #[serde(default)]
+    pub fname: Option<String>,
     pub gender: String,
     pub message: Option<String>,
     #[serde(deserialize_with = "string_to_i64")]
