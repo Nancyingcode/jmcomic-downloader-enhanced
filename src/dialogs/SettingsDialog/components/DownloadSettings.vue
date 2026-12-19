@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import { open } from '@tauri-apps/plugin-dialog'
 import { useStore } from '../../../store.ts'
-import { NCheckbox, NInput, NRadio, NRadioGroup, NTooltip } from 'naive-ui'
+import { NButton, NCheckbox, NInput, NRadio, NRadioGroup, NTooltip } from 'naive-ui'
 import { useAppMessage } from '../../../useAppMessage.ts'
 
 const store = useStore()
@@ -9,6 +10,37 @@ const store = useStore()
 const message = useAppMessage()
 
 const dirFmt = ref<string>(store.config?.dirFmt ?? '')
+const downloadDir = ref<string>(store.config?.downloadDir ?? '')
+
+watch(
+  () => store.config?.downloadDir,
+  (value) => {
+    if (value !== undefined) {
+      downloadDir.value = value
+    }
+  },
+)
+
+function commitDownloadDir() {
+  if (store.config !== undefined) {
+    store.config.downloadDir = downloadDir.value
+  }
+}
+
+async function selectDownloadDir() {
+  if (store.config === undefined) {
+    return
+  }
+  const selectedDirPath = await open({
+    directory: true,
+    defaultPath: store.config.downloadDir === '' ? undefined : store.config.downloadDir,
+  })
+  if (typeof selectedDirPath !== 'string') {
+    return
+  }
+  downloadDir.value = selectedDirPath
+  store.config.downloadDir = selectedDirPath
+}
 
 watch([() => store.config?.apiDomainMode, () => store.config?.customApiDomain], () => {
   message.warning('切换线路后可能需要重新登录', '', { source: 'config', dedupeKey: 'switch-api-route' })
@@ -17,6 +49,18 @@ watch([() => store.config?.apiDomainMode, () => store.config?.customApiDomain], 
 
 <template>
   <div v-if="store.config !== undefined" class="flex flex-col">
+    <span class="font-bold mt-2">下载目录</span>
+    <div class="flex items-center gap-1">
+      <n-input
+        class="flex-1"
+        v-model:value="downloadDir"
+        size="small"
+        placeholder="输入或选择下载目录"
+        @blur="commitDownloadDir"
+        @keydown.enter="commitDownloadDir" />
+      <n-button size="small" @click="selectDownloadDir">选择目录</n-button>
+    </div>
+
     <span class="font-bold mt-2">下载格式</span>
     <n-radio-group v-model:value="store.config.downloadFormat">
       <n-tooltip placement="top" trigger="hover">

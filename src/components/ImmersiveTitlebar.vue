@@ -59,6 +59,17 @@ const navItems: Array<{ name: CurrentTabName; label: string; icon: Component }> 
   { name: 'chapter', label: '章节详情', icon: PhBookOpen },
 ]
 
+function isNavItemDisabled(name: CurrentTabName): boolean {
+  return name === 'favorite' && !props.loggedIn
+}
+
+function selectNavItem(name: CurrentTabName) {
+  if (isNavItemDisabled(name)) {
+    return
+  }
+  store.currentTabName = name
+}
+
 const userMenuOptions: DropdownOption[] = [
   { label: '关于', key: 'about' },
   { type: 'divider' },
@@ -157,9 +168,14 @@ async function closeWindow() {
         :key="item.name"
         type="button"
         class="nav__item"
-        :class="{ 'is-active': store.currentTabName === item.name }"
-        :title="item.label"
-        @click="store.currentTabName = item.name">
+        :class="{
+          'is-active': store.currentTabName === item.name,
+          'is-disabled': isNavItemDisabled(item.name),
+        }"
+        :disabled="isNavItemDisabled(item.name)"
+        :aria-disabled="isNavItemDisabled(item.name)"
+        :title="isNavItemDisabled(item.name) ? '登录后查看收藏夹' : item.label"
+        @click="selectNavItem(item.name)">
         <component :is="item.icon" :size="15" />
         <span class="nav__label">{{ item.label }}</span>
         <span v-if="item.name === 'downloaded' && store.downloadedComics.length > 0" class="nav__badge">
@@ -360,6 +376,12 @@ async function closeWindow() {
   transition: background .16s ease, color .16s ease, box-shadow .16s ease;
 }
 .nav__item:hover { color: var(--ink-900); }
+.nav__item.is-disabled,
+.nav__item:disabled {
+  opacity: .42;
+  cursor: not-allowed;
+}
+.nav__item.is-disabled:hover { color: #6B5E51; }
 .nav__item.is-active {
   background: linear-gradient(180deg, #FFFFFF 0%, #FFFBF5 100%);
   color: var(--ink-900);

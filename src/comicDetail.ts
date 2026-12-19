@@ -11,6 +11,10 @@ export function rememberComicDetail(comic: Comic) {
   detailCache.set(comic.id, comic)
 }
 
+export function getCachedComicDetail(comicId: number): Comic | undefined {
+  return detailCache.get(comicId)
+}
+
 async function acquireDetailSlot() {
   while (activeDetailRequests >= MAX_CONCURRENT_DETAIL_REQUESTS) {
     await new Promise<void>((resolve) => pendingDetailRequests.push(resolve))

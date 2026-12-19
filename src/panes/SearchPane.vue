@@ -7,6 +7,7 @@ import ComicCard from '../components/ComicCard.vue'
 import PanePager from '../components/PanePager.vue'
 import { useStore } from '../store.ts'
 import { useAppMessage } from '../useAppMessage.ts'
+import { getCachedComicDetail, getComicDetail } from '../comicDetail.ts'
 
 const store = useStore()
 
@@ -94,6 +95,36 @@ const sortLabel = computed(() => sortOptions.find((option) => option.value === s
 
 const totalText = computed(() => (store.searchResult === undefined ? '0' : store.searchResult.total.toLocaleString()))
 
+const searchLikes = ref<Map<number, string>>(new Map())
+let likesLoadToken = 0
+
+async function loadSearchLikes(comics: Array<{ id: number }>) {
+  const loadToken = ++likesLoadToken
+  const nextLikes = new Map<number, string>()
+  for (const comic of comics) {
+    const cachedDetail = getCachedComicDetail(comic.id)
+    if (cachedDetail !== undefined) {
+      nextLikes.set(comic.id, cachedDetail.likes)
+    }
+  }
+  searchLikes.value = nextLikes
+
+  await Promise.all(
+    comics.map(async (comic) => {
+      if (nextLikes.has(comic.id)) {
+        return
+      }
+      const detail = await getComicDetail(comic.id)
+      if (detail === undefined || loadToken !== likesLoadToken) {
+        return
+      }
+      const updatedLikes = new Map(searchLikes.value)
+      updatedLikes.set(comic.id, detail.likes)
+      searchLikes.value = updatedLikes
+    }),
+  )
+}
+
 async function search(keyword: string, page: number, sort: SearchSort) {
   if (searching.value) {
     message.warning('有搜索正在进行，请稍后再试', '', { source: 'search', dedupeKey: 'search-busy' })
@@ -107,6 +138,8 @@ async function search(keyword: string, page: number, sort: SearchSort) {
 
   searching.value = true
   searchPage.value = page
+  likesLoadToken += 1
+  searchLikes.value = new Map()
 
   const result = await commands.search(normalizedKeyword, page, sort)
   if (result.status === 'error') {
@@ -123,6 +156,7 @@ async function search(keyword: string, page: number, sort: SearchSort) {
       return
     }
     store.searchResult = respData
+    void loadSearchLikes(respData.content)
   } else if ('Comic' in searchResultVariant) {
     const comic = searchResultVariant.Comic
     store.pickedComic = comic
@@ -242,6 +276,7 @@ async function searchFromHistory(keyword: string) {
         :comic-downloaded="comicInSearch.isDownloaded"
         :comic-download-dir="comicInSearch.comicDownloadDir"
         :comic-update-at="comicInSearch.updateAt"
+        :comic-likes="searchLikes.get(comicInSearch.id)"
         :comic-liked="comicInSearch.liked"
         :comic-favorite="comicInSearch.isFavorite"
         :layout="viewMode" />

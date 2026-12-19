@@ -4,7 +4,7 @@ import { computed, ref, watch } from 'vue'
 import { useStore } from '../store.ts'
 import IconButton from './IconButton.vue'
 import ComicCover from './ComicCover.vue'
-import { PhDownloadSimple, PhFolderOpen, PhInfo, PhPencilSimple } from '@phosphor-icons/vue'
+import { PhDownloadSimple, PhFolderOpen, PhHeart, PhInfo, PhPencilSimple } from '@phosphor-icons/vue'
 import { NPopover } from 'naive-ui'
 import { getComicDetail, rememberComicDetail } from '../comicDetail.ts'
 
@@ -19,6 +19,7 @@ const props = defineProps<{
   comicDownloaded: boolean
   comicDownloadDir: string
   comicUpdateAt?: number
+  comicLikes?: string
   comicLiked?: boolean
   comicFavorite?: boolean
   layout?: 'grid' | 'list'
@@ -117,6 +118,13 @@ async function showComicDownloadDirInFileManager() {
         <span class="comic__author-name">{{ comicAuthor }}</span>
         <span class="ui-dot-sep" />
         <span class="comic__id num">JM {{ comicId }}</span>
+        <template v-if="comicLikes !== undefined && comicLikes !== ''">
+          <span class="ui-dot-sep" />
+          <span class="comic__likes num" title="点赞数">
+            <PhHeart :size="11" weight="fill" />
+            {{ comicLikes }}
+          </span>
+        </template>
       </div>
       <div class="comic__tags">
         <span v-if="comicCategory?.title" class="ui-tag">{{ comicCategory.title }}</span>
@@ -224,6 +232,17 @@ async function showComicDownloadDirInFileManager() {
 .comic__updated { margin-left: auto; font-size: 10px; font-weight: 500; color: var(--ink-400); white-space: nowrap; }
 .comic__foot { display: flex; align-items: center; gap: 6px; margin-top: auto; padding-top: 8px; }
 .comic__id { font-size: 10.5px; font-weight: 500; letter-spacing: .04em; color: var(--ink-400); white-space: nowrap; }
+.comic__likes {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--brand-600);
+  white-space: nowrap;
+}
+.comic__likes svg { color: var(--brand-500); }
 .comic__actions { margin-left: auto; display: flex; align-items: center; gap: 4px; }
 
 .comic.is-list .comic__body {

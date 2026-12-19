@@ -72,6 +72,9 @@ function handleUserMenu(key: string | number) {
 function logout() {
   store.userProfile = undefined
   store.getFavoriteResult = undefined
+  if (store.currentTabName === 'favorite') {
+    store.currentTabName = 'search'
+  }
   if (store.config !== undefined) {
     store.config.username = ''
     store.config.password = ''
