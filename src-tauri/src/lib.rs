@@ -26,6 +26,7 @@ mod logger;
 mod responses;
 mod types;
 mod utils;
+mod window_state;
 
 fn generate_context() -> tauri::Context<Wry> {
     tauri::generate_context!()
@@ -97,6 +98,12 @@ pub fn run() {
         .invoke_handler(builder.invoke_handler())
         .setup(move |app| {
             builder.mount_events(app);
+
+            if let Some(main_window) = app.get_webview_window("main") {
+                window_state::restore(&main_window);
+                window_state::track(&main_window);
+                let _ = main_window.show();
+            }
 
             let app_data_dir = app
                 .path()
