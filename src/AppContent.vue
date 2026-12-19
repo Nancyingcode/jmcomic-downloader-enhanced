@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { commands } from './bindings.ts'
+import { commands, type Config } from './bindings.ts'
 import { useMessage } from 'naive-ui'
 import LoginDialog from './dialogs/LoginDialog.vue'
 import SearchPane from './panes/SearchPane.vue'
@@ -26,6 +26,37 @@ const settingsDialogShowing = ref<boolean>(false)
 
 const isLoggedIn = computed<boolean>(() => store.userProfile !== undefined)
 
+const isTauriRuntime = '__TAURI_INTERNALS__' in window
+
+// `npm run dev` 直接在浏览器中运行时没有 Tauri 后端，提供默认配置避免界面被 v-if 隐藏成白屏
+function createBrowserPreviewConfig(): Config {
+  return {
+    username: '',
+    password: '',
+    downloadDir: '',
+    exportDir: '',
+    downloadFormat: 'Jpeg',
+    dirFmt: '{comic_title}/{chapter_title}',
+    proxyMode: 'System',
+    proxyHost: '127.0.0.1',
+    proxyPort: 7890,
+    enableFileLogger: false,
+    chapterConcurrency: 3,
+    chapterDownloadIntervalSec: 0,
+    imgConcurrency: 20,
+    imgDownloadIntervalSec: 0,
+    downloadAllFavoritesIntervalSec: 0,
+    updateDownloadedComicsIntervalSec: 0,
+    apiDomainMode: 'Domain3',
+    customApiDomain: '',
+    fetchedApiDomains: [],
+    shouldDownloadCover: true,
+    createPdfConcurrency: 4,
+    enableMergePdf: true,
+    exportSkipMode: 'None',
+  }
+}
+
 function handleUserMenu(key: string | number) {
   if (key === 'about') {
     aboutDialogShowing.value = true
@@ -47,7 +78,7 @@ function logout() {
 watch(
   () => store.config,
   async () => {
-    if (store.config === undefined) {
+    if (store.config === undefined || !isTauriRuntime) {
       return
     }
 
@@ -66,6 +97,11 @@ onMounted(async () => {
   // 屏蔽浏览器右键菜单；列表内部右键菜单由各面板自己处理
   document.oncontextmenu = (event) => {
     event.preventDefault()
+  }
+  if (!isTauriRuntime) {
+    store.config = createBrowserPreviewConfig()
+    store.lastSyncedAt = Date.now()
+    return
   }
   // 获取配置
   store.config = await commands.getConfig()
