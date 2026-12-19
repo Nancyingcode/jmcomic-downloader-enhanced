@@ -19,6 +19,7 @@ use serde_json::json;
 use tauri::AppHandle;
 use tracing::instrument;
 
+use crate::config::{API_DOMAIN_3, API_DOMAIN_4, MAX_FETCHED_API_DOMAIN_COUNT};
 use crate::extensions::{AppHandleExt, EyreReportToMessage};
 use crate::responses::{
     GetChapterRespData, GetComicRespData, GetFavoriteRespData, GetUserProfileRespData,
@@ -33,7 +34,15 @@ pub const IMAGE_DOMAIN: &str = "cdn-msp2.jmapiproxy2.cc";
 const APP_TOKEN_SECRET: &str = "18comicAPP";
 const APP_TOKEN_SECRET_2: &str = "18comicAPPContent";
 const APP_DATA_SECRET: &str = "185Hcomic3PAPP7R";
+const API_DOMAIN_SERVER_SECRET: &str = "diosfjckwpqpdfjkvnqQjsik";
 const APP_VERSION: &str = "2.0.13";
+const REQUEST_USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36";
+/// 官方线路配置分发地址，三个地址互为备份
+const API_DOMAIN_SERVER_URLS: [&str; 3] = [
+    "https://rup4a04-c01.tos-ap-southeast-1.bytepluses.com/newsvr-2025.txt",
+    "https://rup4a04-c02.tos-cn-hongkong.bytepluses.com/newsvr-2025.txt",
+    "https://rup4a04-c03.tos-cn-beijing.bytepluses.com.cn/newsvr-2025.txt",
+];
 
 #[derive(Debug, Clone, PartialEq)]
 enum ApiPath {
@@ -555,6 +564,111 @@ impl JmClient {
         Ok(toggle_favorite_resp_data)
     }
 
+    /// 从官方域名服务器拉取最新候选线路，探测可用后返回去重结果（最多 3 条，与固定线路 3/4 合计不超过 5 条）
+    pub async fn fetch_latest_api_domains(&self) -> eyre::Result<Vec<String>> {
+        let client = self.img_client.read().clone();
+        let mut candidates = Vec::new();
+        for url in API_DOMAIN_SERVER_URLS {
+            let Ok(resp) = client
+                .get(url)
+                .header("user-agent", REQUEST_USER_AGENT)
+                .send()
+                .await
+            else {
+                continue;
+            };
+            if !resp.status().is_success() {
+                continue;
+            }
+            let Ok(text) = resp.text().await else {
+                continue;
+            };
+            // 响应开头可能带有非 ASCII 字符，解密前先剥离
+            let text = text.trim_start_matches(|c: char| !c.is_ascii()).trim();
+            let Ok(plain) = decrypt_data_with_key(API_DOMAIN_SERVER_SECRET, text) else {
+                continue;
+            };
+            let Ok(value) = serde_json::from_str::<serde_json::Value>(&plain) else {
+                continue;
+            };
+            // jm3_Server 为带线路标签的列表，优先使用；缺失时退回 Server 明文数组
+            if let Some(list) = value.get("jm3_Server").and_then(serde_json::Value::as_array) {
+                for item in list {
+                    if let Some(domain) = item.get(0).and_then(serde_json::Value::as_str) {
+                        candidates.push(domain.to_string());
+                    }
+                }
+            } else if let Some(list) = value.get("Server").and_then(serde_json::Value::as_array) {
+                for item in list {
+                    if let Some(domain) = item.as_str() {
+                        candidates.push(domain.to_string());
+                    }
+                }
+            }
+            if !candidates.is_empty() {
+                break;
+            }
+        }
+
+        if candidates.is_empty() {
+            return Err(eyre!("域名服务器未返回可用的候选线路"));
+        }
+
+        let mut fetched: Vec<String> = Vec::new();
+        for candidate in candidates {
+            if fetched.len() >= MAX_FETCHED_API_DOMAIN_COUNT {
+                break;
+            }
+            let domain = candidate.trim().to_string();
+            if domain.is_empty()
+                || domain == API_DOMAIN_3
+                || domain == API_DOMAIN_4
+                || fetched.contains(&domain)
+            {
+                continue;
+            }
+            if self.probe_api_domain(&domain).await {
+                fetched.push(domain);
+            }
+        }
+
+        if fetched.is_empty() {
+            return Err(eyre!("候选线路均探测失败"));
+        }
+        Ok(fetched)
+    }
+
+    async fn probe_api_domain(&self, domain: &str) -> bool {
+        let Ok(ts) = SystemTime::now().duration_since(UNIX_EPOCH) else {
+            return false;
+        };
+        let ts = ts.as_secs();
+        let token = utils::md5_hex(&format!("{ts}{APP_TOKEN_SECRET}"));
+        let tokenparam = format!("{ts},{APP_VERSION}");
+        let request = self
+            .img_client
+            .read()
+            .get(format!("https://{domain}/week"))
+            .header("token", token)
+            .header("tokenparam", tokenparam)
+            .header("user-agent", REQUEST_USER_AGENT);
+        // 探测需要独立超时，避免单个失效线路长时间阻塞整次拉取
+        let Ok(Ok(resp)) = tokio::time::timeout(Duration::from_secs(8), request.send()).await
+        else {
+            return false;
+        };
+        if resp.status() != StatusCode::OK {
+            return false;
+        }
+        let Ok(body) = resp.text().await else {
+            return false;
+        };
+        serde_json::from_str::<serde_json::Value>(&body)
+            .ok()
+            .and_then(|value| value.get("code").and_then(serde_json::Value::as_i64))
+            == Some(200)
+    }
+
     #[instrument(level = "error", skip_all, fields(url = url))]
     pub async fn get_img_data_and_format(&self, url: &str) -> eyre::Result<(Bytes, ImageFormat)> {
         let request = self
@@ -667,10 +781,14 @@ pub fn create_img_client(app: &AppHandle) -> ClientWithMiddleware {
 }
 
 fn decrypt_data(ts: u64, data: &str) -> eyre::Result<String> {
+    decrypt_data_with_key(&format!("{ts}{APP_DATA_SECRET}"), data)
+}
+
+fn decrypt_data_with_key(key_source: &str, data: &str) -> eyre::Result<String> {
     // 使用Base64解码传入的数据，得到AES-256-ECB加密的数据
     let aes256_ecb_encrypted_data = general_purpose::STANDARD.decode(data)?;
     // 生成密钥
-    let key = utils::md5_hex(&format!("{ts}{APP_DATA_SECRET}"));
+    let key = utils::md5_hex(key_source);
     // 使用AES-256-ECB进行解密
     let cipher = Aes256::new(GenericArray::from_slice(key.as_bytes()));
     let decrypted_data_with_padding: Vec<u8> = aes256_ecb_encrypted_data

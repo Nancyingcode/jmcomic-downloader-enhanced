@@ -5,11 +5,11 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::{AppHandle, Manager};
 
-const API_DOMAIN_1: &str = "www.cdnzack.cc";
-const API_DOMAIN_2: &str = "www.cdnhth.cc";
-const API_DOMAIN_3: &str = "www.cdnhth.net";
-const API_DOMAIN_4: &str = "www.cdnbea.net";
-const API_DOMAIN_5: &str = "www.cdn-mspjmapiproxy.xyz";
+pub const API_DOMAIN_3: &str = "www.cdnhth.net";
+pub const API_DOMAIN_4: &str = "www.cdnbea.net";
+pub const MAX_API_DOMAIN_COUNT: usize = 5;
+/// 固定线路为 3、4，一键拉取线路与固定线路合计不超过 5 条
+pub const MAX_FETCHED_API_DOMAIN_COUNT: usize = MAX_API_DOMAIN_COUNT - 2;
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -32,6 +32,7 @@ pub struct Config {
     pub update_downloaded_comics_interval_sec: u64,
     pub api_domain_mode: ApiDomainMode,
     pub custom_api_domain: String,
+    pub fetched_api_domains: Vec<String>,
     pub should_download_cover: bool,
     pub create_pdf_concurrency: usize,
     pub enable_merge_pdf: bool,
@@ -46,12 +47,10 @@ impl Config {
 
         let config = if config_path.exists() {
             let config_string = std::fs::read_to_string(config_path)?;
-            match serde_json::from_str(&config_string) {
-                // 如果能够直接解析为Config，则直接返回
-                Ok(config) => config,
-                // 否则，将默认配置与文件中已有的配置合并
-                // 以免新版本添加了新的配置项，用户升级到新版本后，所有配置项都被重置
-                Err(_) => Config::merge_config(&config_string, &app_data_dir),
+            match serde_json::from_str::<serde_json::Value>(&config_string) {
+                // 解析为 JSON 值后与默认配置合并，兼容旧版本缺少或已下线的配置项
+                Ok(config_value) => Config::merge_config_value(config_value, &app_data_dir),
+                Err(_) => Config::default(&app_data_dir),
             }
         } else {
             Config::default(&app_data_dir)
@@ -70,22 +69,35 @@ impl Config {
 
     pub fn get_api_domain(&self) -> String {
         match self.api_domain_mode {
-            ApiDomainMode::Domain1 => API_DOMAIN_1.to_string(),
-            ApiDomainMode::Domain2 => API_DOMAIN_2.to_string(),
             ApiDomainMode::Domain3 => API_DOMAIN_3.to_string(),
             ApiDomainMode::Domain4 => API_DOMAIN_4.to_string(),
-            ApiDomainMode::Domain5 => API_DOMAIN_5.to_string(),
+            ApiDomainMode::Fetched1 => self.fetched_domain(0),
+            ApiDomainMode::Fetched2 => self.fetched_domain(1),
+            ApiDomainMode::Fetched3 => self.fetched_domain(2),
             ApiDomainMode::Custom => self.custom_api_domain.clone(),
         }
     }
 
-    fn merge_config(config_string: &str, app_data_dir: &Path) -> Config {
-        let Ok(mut json_value) = serde_json::from_str::<serde_json::Value>(config_string) else {
-            return Config::default(app_data_dir);
-        };
+    fn fetched_domain(&self, index: usize) -> String {
+        // 拉取列表被下次拉取整体覆盖后可能变短，越界时回落到固定线路3
+        self.fetched_api_domains
+            .get(index)
+            .cloned()
+            .unwrap_or_else(|| API_DOMAIN_3.to_string())
+    }
+
+    fn merge_config_value(mut json_value: serde_json::Value, app_data_dir: &Path) -> Config {
         let serde_json::Value::Object(ref mut map) = json_value else {
             return Config::default(app_data_dir);
         };
+        // 旧版本配置可能仍选择已下线的线路1/2/5，统一回落到固定线路3，避免整份配置被重置
+        if let Some(mode) = map.get_mut("apiDomainMode") {
+            if let Some(mode_str) = mode.as_str() {
+                if matches!(mode_str, "Domain1" | "Domain2" | "Domain5") {
+                    *mode = serde_json::Value::String("Domain3".to_string());
+                }
+            }
+        }
         let Ok(default_config_value) = serde_json::to_value(Config::default(app_data_dir)) else {
             return Config::default(app_data_dir);
         };
@@ -125,6 +137,7 @@ impl Config {
             update_downloaded_comics_interval_sec: 0,
             api_domain_mode: ApiDomainMode::Domain3,
             custom_api_domain: API_DOMAIN_3.to_string(),
+            fetched_api_domains: Vec::new(),
             should_download_cover: true,
             create_pdf_concurrency: cpu_core_num,
             enable_merge_pdf: true,
@@ -135,12 +148,12 @@ impl Config {
 
 #[derive(Default, Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
 pub enum ApiDomainMode {
-    Domain1,
-    Domain2,
     #[default]
     Domain3,
     Domain4,
-    Domain5,
+    Fetched1,
+    Fetched2,
+    Fetched3,
     Custom,
 }
 

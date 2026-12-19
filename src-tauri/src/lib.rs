@@ -41,6 +41,7 @@ pub fn run() {
             greet,
             get_config,
             save_config,
+            fetch_api_domains,
             login,
             search,
             get_comic,

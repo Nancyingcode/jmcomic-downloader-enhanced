@@ -18,7 +18,7 @@ use tokio::time::sleep;
 use tracing::{instrument, Instrument};
 use walkdir::WalkDir;
 
-use crate::config::Config;
+use crate::config::{ApiDomainMode, Config};
 use crate::errors::{CommandError, CommandResult};
 use crate::events::{DownloadAllFavoritesEvent, UpdateDownloadedComicsEvent};
 use crate::extensions::{AppHandleExt, EyreReportToMessage, WalkDirEntryExt};
@@ -85,6 +85,38 @@ pub fn save_config(app: AppHandle, config: Config) -> CommandResult<()> {
     }
 
     Ok(())
+}
+
+#[tauri::command(async)]
+#[specta::specta]
+#[instrument(level = "error", skip_all)]
+pub async fn fetch_api_domains(app: AppHandle) -> CommandResult<Vec<String>> {
+    let jm_client = app.get_jm_client();
+    let fetched_api_domains = jm_client
+        .fetch_latest_api_domains()
+        .await
+        .map_err(|err| CommandError::from("拉取API线路失败", err))?;
+
+    let config_state = app.get_config();
+    {
+        let mut config = config_state.write();
+        config.fetched_api_domains = fetched_api_domains.clone();
+        // 拉取结果整体覆盖旧列表，旧选择位置失效时回落到固定线路3
+        let selected_index = match config.api_domain_mode {
+            ApiDomainMode::Fetched1 => Some(0),
+            ApiDomainMode::Fetched2 => Some(1),
+            ApiDomainMode::Fetched3 => Some(2),
+            _ => None,
+        };
+        if selected_index.is_some_and(|index| index >= config.fetched_api_domains.len()) {
+            config.api_domain_mode = ApiDomainMode::Domain3;
+        }
+        config
+            .save(&app)
+            .map_err(|err| CommandError::from("保存配置失败", err))?;
+    }
+
+    Ok(fetched_api_domains)
 }
 
 #[tauri::command]
