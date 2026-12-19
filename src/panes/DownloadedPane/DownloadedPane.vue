@@ -3,7 +3,7 @@ import { Comic, commands } from '../../bindings.ts'
 import { computed, nextTick, ref, useTemplateRef, watch, watchEffect } from 'vue'
 import DownloadedComicCard from './components/DownloadedComicCard.vue'
 import { open } from '@tauri-apps/plugin-dialog'
-import { PhCheck, PhChecks, PhFilePdf, PhFileZip, PhFolderOpen, PhX } from '@phosphor-icons/vue'
+import { PhCheck, PhChecks, PhFilePdf, PhFileZip, PhFolderOpen, PhMagnifyingGlass, PhX } from '@phosphor-icons/vue'
 import { useStore } from '../../store.ts'
 import { DropdownOption, NDropdown, NSpin } from 'naive-ui'
 import { PartialSelectionOptions, SelectionArea, SelectionEvent } from '@viselect/vue'
@@ -29,18 +29,43 @@ const PAGE_SIZE = 20
 const currentPage = ref<number>(1)
 // 本地库存数据返回前显示 loading，避免误显示空列表
 const loading = ref<boolean>(false)
+// 本地库存搜索关键词
+const searchKeyword = ref<string>('')
+const normalizedSearchKeyword = computed<string>(() => searchKeyword.value.trim().toLowerCase())
+
+function matchesSearchKeyword(comic: Comic, keyword: string): boolean {
+  const comicId = String(comic.id)
+  const searchFields = [
+    comic.name,
+    ...comic.author,
+    ...comic.tags,
+    comicId,
+    `jm${comicId}`,
+    `jm ${comicId}`,
+  ]
+  return searchFields.some((field) => field.toLowerCase().includes(keyword))
+}
+
+// 过滤结果由库存列表派生，不额外保存状态
+const filteredComics = computed<Comic[]>(() => {
+  if (normalizedSearchKeyword.value === '') {
+    return store.downloadedComics
+  }
+  return store.downloadedComics.filter((comic) => matchesSearchKeyword(comic, normalizedSearchKeyword.value))
+})
+
 // 总页数
 const pageCount = computed<number>(() => {
-  if (store.downloadedComics.length === 0) {
+  if (filteredComics.value.length === 0) {
     return 1
   }
-  return Math.ceil(store.downloadedComics.length / PAGE_SIZE)
+  return Math.ceil(filteredComics.value.length / PAGE_SIZE)
 })
 // 当前页的漫画
 const currentPageComics = computed<Comic[]>(() => {
   const start = (currentPage.value - 1) * PAGE_SIZE
   const end = start + PAGE_SIZE
-  return store.downloadedComics.slice(start, end)
+  return filteredComics.value.slice(start, end)
 })
 // 确保当前页码不超过总页数
 watchEffect(() => {
@@ -49,7 +74,11 @@ watchEffect(() => {
   }
 })
 
-watch(currentPage, () => {
+watch(searchKeyword, () => {
+  currentPage.value = 1
+})
+
+watch([searchKeyword, currentPage], () => {
   selectedIds.value.clear()
   checkedIds.value.clear()
   selectionAreaRef.value?.selection?.clearSelection()
@@ -240,7 +269,12 @@ function useDropdown() {
           <h2 class="ui-pane-title">本地库存</h2>
         </div>
         <div class="ui-pane-meta">
-          共 <strong>{{ store.downloadedComics.length }}</strong> 本
+          <template v-if="normalizedSearchKeyword !== ''">
+            匹配 <strong>{{ filteredComics.length }}</strong> / {{ store.downloadedComics.length }} 本
+          </template>
+          <template v-else>
+            共 <strong>{{ store.downloadedComics.length }}</strong> 本
+          </template>
         </div>
       </div>
       <div class="lib-dir-row">
@@ -252,6 +286,23 @@ function useDropdown() {
           <PhFolderOpen :size="15" />
         </button>
         <update-downloaded-comics-button />
+      </div>
+      <div class="search-box lib-search">
+        <PhMagnifyingGlass :size="16" class="search-box__icon" />
+        <input
+          v-model="searchKeyword"
+          class="search-box__input"
+          type="text"
+          placeholder="搜索本地库存：标题 / 作者 / JM 号 / 标签"
+          spellcheck="false" />
+        <button
+          v-if="searchKeyword !== ''"
+          type="button"
+          class="search-box__clear"
+          title="清空搜索"
+          @click="searchKeyword = ''">
+          <PhX :size="10" weight="bold" />
+        </button>
       </div>
       <div class="lib-toolbar" :class="{ 'is-active': checkedIds.size > 0 }">
         <div class="sel-count">
@@ -285,8 +336,14 @@ function useDropdown() {
       <SelectionArea ref="selectionAreaRef" :options="selectionOptions" @move="updateSelectedIds" @start="unselectAll" />
       <div ref="listRef" class="lib-list downloaded-pane-selection-container" @contextmenu="showDropdown">
         <div v-if="currentPageComics.length === 0" class="ui-empty">
-          <span>本地库存还是空的</span>
-          <span class="ui-hint">下载完成的漫画会出现在这里</span>
+          <template v-if="normalizedSearchKeyword !== ''">
+            <span>没有匹配「{{ searchKeyword.trim() }}」的本地漫画</span>
+            <span class="ui-hint">换个关键词，或清空搜索后查看全部库存</span>
+          </template>
+          <template v-else>
+            <span>本地库存还是空的</span>
+            <span class="ui-hint">下载完成的漫画会出现在这里</span>
+          </template>
         </div>
         <DownloadedComicCard
           v-for="comic in currentPageComics"

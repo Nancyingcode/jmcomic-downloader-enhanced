@@ -243,6 +243,8 @@
   text-overflow: ellipsis;
 }
 
+.lib-search { flex: none; height: 36px; margin-top: 10px; }
+
 .lib-toolbar {
   display: flex;
   align-items: center;
