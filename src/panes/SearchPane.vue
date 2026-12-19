@@ -24,6 +24,62 @@ const sortSelected = ref<SearchSort>('Latest')
 const searchPage = ref<number>(1)
 const viewMode = ref<'grid' | 'list'>('grid')
 
+const SEARCH_HISTORY_KEY = 'jmcomic.searchHistory'
+const MAX_SEARCH_HISTORY = 10
+
+function loadSearchHistory(): string[] {
+  if (typeof localStorage === 'undefined') {
+    return []
+  }
+  try {
+    const rawHistory = localStorage.getItem(SEARCH_HISTORY_KEY)
+    if (rawHistory === null) {
+      return []
+    }
+    const parsedHistory: unknown = JSON.parse(rawHistory)
+    if (!Array.isArray(parsedHistory)) {
+      return []
+    }
+    return parsedHistory
+      .filter((item): item is string => typeof item === 'string' && item.trim() !== '')
+      .slice(0, MAX_SEARCH_HISTORY)
+  } catch (error) {
+    console.error('读取搜索历史失败', error)
+    return []
+  }
+}
+
+function persistSearchHistory(history: string[]) {
+  if (typeof localStorage === 'undefined') {
+    return
+  }
+  try {
+    localStorage.setItem(SEARCH_HISTORY_KEY, JSON.stringify(history))
+  } catch (error) {
+    console.error('保存搜索历史失败', error)
+  }
+}
+
+const searchHistory = ref<string[]>(loadSearchHistory())
+
+function rememberSearch(keyword: string) {
+  const normalizedKeyword = keyword.trim()
+  if (normalizedKeyword === '') {
+    return
+  }
+  const nextHistory = [
+    normalizedKeyword,
+    ...searchHistory.value.filter((item) => item !== normalizedKeyword),
+  ].slice(0, MAX_SEARCH_HISTORY)
+  searchHistory.value = nextHistory
+  persistSearchHistory(nextHistory)
+}
+
+function clearSearchHistory() {
+  searchHistory.value = []
+  persistSearchHistory([])
+}
+
 const searchPageCount = computed(() => {
   const PAGE_SIZE = 80
   if (store.searchResult === undefined) {
@@ -43,10 +99,15 @@ async function search(keyword: string, page: number, sort: SearchSort) {
     return
   }
 
+  const normalizedKeyword = keyword.trim()
+  if (normalizedKeyword !== '') {
+    rememberSearch(normalizedKeyword)
+  }
+
   searching.value = true
   searchPage.value = page
 
-  const result = await commands.search(keyword, page, sort)
+  const result = await commands.search(normalizedKeyword, page, sort)
   if (result.status === 'error') {
     console.error(result.error)
     searching.value = false
@@ -68,6 +129,11 @@ async function search(keyword: string, page: number, sort: SearchSort) {
   }
 
   searching.value = false
+}
+
+async function searchFromHistory(keyword: string) {
+  searchInput.value = keyword
+  await search(keyword, 1, sortSelected.value)
 }
 </script>
 
@@ -117,6 +183,23 @@ async function search(keyword: string, page: number, sort: SearchSort) {
           @click="search(searchInput.trim(), 1, sortSelected)">
           <PhMagnifyingGlass :size="16" />
           {{ searching ? '搜索中' : '搜索' }}
+        </button>
+      </div>
+      <div v-if="searchHistory.length > 0" class="search-history">
+        <span class="search-history__label">最近搜索</span>
+        <div class="search-history__list">
+          <button
+            v-for="keyword in searchHistory"
+            :key="keyword"
+            type="button"
+            class="search-history__chip"
+            :title="keyword"
+            @click="searchFromHistory(keyword)">
+            {{ keyword }}
+          </button>
+        </div>
+        <button type="button" class="search-history__clear" title="清空搜索历史" @click="clearSearchHistory">
+          清空
         </button>
       </div>
       <div v-if="store.searchResult !== undefined" class="catalog-sub">

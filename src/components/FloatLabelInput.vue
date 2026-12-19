@@ -12,8 +12,9 @@ withDefaults(
     type?: InputProps['type']
     clearable?: InputProps['clearable']
     placeholder?: string
+    disabled?: InputProps['disabled']
   }>(),
-  { size: 'medium', type: 'text', clearable: false, placeholder: '' },
+  { size: 'medium', type: 'text', clearable: false, placeholder: '', disabled: false },
 )
 
 const value = defineModel<InputProps['value']>('value', { required: true })
@@ -31,7 +32,8 @@ defineExpose({ NInputRef })
       :size="size"
       :type="type"
       :clearable="clearable"
-      :placeholder="placeholder" />
+      :placeholder="placeholder"
+      :disabled="disabled" />
   </label>
 </template>
 

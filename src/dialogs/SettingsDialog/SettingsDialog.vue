@@ -27,7 +27,7 @@ async function showConfigInFileManager() {
 
 <template>
   <n-modal v-if="store.config !== undefined" v-model:show="showing">
-    <n-dialog class="w-140!" :show-icon="false" @close="showing = false">
+    <n-dialog class="w-140!" :show-icon="false" title="设置" @close="showing = false">
       <div class="flex flex-col gap-row-2">
         <div class="ui-seg ui-seg--inline">
           <button
