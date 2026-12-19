@@ -11,7 +11,7 @@ use tracing::instrument;
 use walkdir::WalkDir;
 
 use crate::{
-    extensions::{AppHandleExt, WalkDirEntryExt},
+    extensions::AppHandleExt,
     responses::{GetComicRespData, RelatedListRespData},
     utils,
 };
@@ -122,7 +122,7 @@ impl Comic {
 
         // TODO: 这是为了兼容v0.15.4及之前的版本，后续需要移除，计划在v0.17.0之后移除
         if let Some(comic_download_dir) = id_to_dir_map.get(&comic.id) {
-            comic
+            let _ = comic
                 .create_chapter_metadata_for_old_version(comic_download_dir)
                 .wrap_err("为旧版本创建章节元数据失败")?;
         }
@@ -146,7 +146,10 @@ impl Comic {
     }
 
     #[instrument(level = "error", skip_all, fields(metadata_path = %metadata_path.display()))]
-    pub fn from_metadata(metadata_path: &Path) -> eyre::Result<Comic> {
+    pub fn from_metadata(
+        metadata_path: &Path,
+        chapter_metadata_paths: &[PathBuf],
+    ) -> eyre::Result<Comic> {
         let comic_json = std::fs::read_to_string(metadata_path)?;
         let mut comic = serde_json::from_str::<Comic>(&comic_json)
             .wrap_err("将元数据文件反序列化为Comic失败")?;
@@ -157,14 +160,20 @@ impl Comic {
         let comic_download_dir = parent.to_path_buf();
 
         // TODO: 这是为了兼容v0.15.4及之前的版本，后续需要移除，计划在v0.17.0之后移除
-        comic
+        let created_chapter_metadata_paths = comic
             .create_chapter_metadata_for_old_version(&comic_download_dir)
             .wrap_err("为旧版本创建章节元数据失败")?;
 
         comic.comic_download_dir = Some(comic_download_dir);
         comic.is_downloaded = Some(true);
 
-        comic.update_chapter_infos_fields()?;
+        if created_chapter_metadata_paths.is_empty() {
+            comic.update_chapter_infos_fields_with_metadata_paths(chapter_metadata_paths)?;
+        } else {
+            let mut all_chapter_metadata_paths = chapter_metadata_paths.to_vec();
+            all_chapter_metadata_paths.extend(created_chapter_metadata_paths);
+            comic.update_chapter_infos_fields_with_metadata_paths(&all_chapter_metadata_paths)?;
+        }
 
         Ok(comic)
     }
@@ -340,33 +349,20 @@ impl Comic {
     }
 
     #[instrument(level = "error", skip_all, fields(comic_id = self.id, comic_title = self.name))]
-    fn update_chapter_infos_fields(&mut self) -> eyre::Result<()> {
-        let Some(comic_download_dir) = &self.comic_download_dir else {
-            return Err(eyre!("`comic_download_dir`字段为`None`"));
-        };
-
-        if !comic_download_dir.exists() {
-            return Ok(());
-        }
-
-        for entry in WalkDir::new(comic_download_dir)
-            .into_iter()
-            .filter_map(Result::ok)
-        {
-            if !entry.is_chapter_metadata() {
-                continue;
-            }
-
-            let metadata_path = entry.path();
-
+    fn update_chapter_infos_fields_with_metadata_paths(
+        &mut self,
+        chapter_metadata_paths: &[PathBuf],
+    ) -> eyre::Result<()> {
+        for metadata_path in chapter_metadata_paths {
             let metadata_str = std::fs::read_to_string(metadata_path)
                 .wrap_err(format!("读取`{}`失败", metadata_path.display()))?;
 
-            let chapter_json: serde_json::Value =
-                serde_json::from_str(&metadata_str).wrap_err(format!(
+            let chapter_json: serde_json::Value = serde_json::from_str(&metadata_str).wrap_err(
+                format!(
                     "将`{}`反序列化为serde_json::Value失败",
                     metadata_path.display()
-                ))?;
+                ),
+            )?;
 
             let chapter_id = chapter_json
                 .get("chapterId")
@@ -397,10 +393,25 @@ impl Comic {
     }
 
     #[instrument(level = "error", skip_all, fields(comic_id = self.id, comic_title = self.name))]
+    fn update_chapter_infos_fields(&mut self) -> eyre::Result<()> {
+        let Some(comic_download_dir) = self.comic_download_dir.clone() else {
+            return Err(eyre!("`comic_download_dir`字段为`None`"));
+        };
+
+        if !comic_download_dir.exists() {
+            return Ok(());
+        }
+
+        let chapter_metadata_paths = collect_chapter_metadata_paths(&comic_download_dir);
+
+        self.update_chapter_infos_fields_with_metadata_paths(&chapter_metadata_paths)
+    }
+
+    #[instrument(level = "error", skip_all, fields(comic_id = self.id, comic_title = self.name))]
     fn create_chapter_metadata_for_old_version(
         &self,
         comic_download_dir: &Path,
-    ) -> eyre::Result<()> {
+    ) -> eyre::Result<Vec<PathBuf>> {
         let mut chapter_dirs = HashSet::new();
         for entry in std::fs::read_dir(comic_download_dir)?.filter_map(Result::ok) {
             let Ok(file_type) = entry.file_type() else {
@@ -412,19 +423,57 @@ impl Comic {
             chapter_dirs.insert(entry.path());
         }
 
+        let mut created_metadata_paths = Vec::new();
         for chapter_info in &self.chapter_infos {
             let old_chapter_dir = comic_download_dir.join(&chapter_info.chapter_title);
             let old_chapter_dir_exists = chapter_dirs.contains(&old_chapter_dir);
-            let old_chapter_metadata_exists = old_chapter_dir.join("章节元数据.json").exists();
+            let old_chapter_metadata_path = old_chapter_dir.join("章节元数据.json");
+            let old_chapter_metadata_exists = old_chapter_metadata_path.exists();
             if old_chapter_dir_exists && !old_chapter_metadata_exists {
                 // 如果旧版本的章节目录存在，但没有元数据文件，就创建一个
                 let mut info = chapter_info.clone();
                 info.chapter_download_dir = Some(old_chapter_dir);
                 info.is_downloaded = Some(true);
                 info.save_chapter_metadata()?;
+                created_metadata_paths.push(old_chapter_metadata_path);
             }
         }
 
-        Ok(())
+        Ok(created_metadata_paths)
     }
+}
+
+/// 收集漫画目录下的章节元数据文件路径；遇到章节目录后不再深入，跳过大体积图片目录
+fn collect_chapter_metadata_paths(comic_download_dir: &Path) -> Vec<PathBuf> {
+    let mut chapter_metadata_paths = Vec::new();
+    let mut walker = WalkDir::new(comic_download_dir).into_iter();
+
+    while let Some(entry) = walker.next() {
+        let Ok(entry) = entry else {
+            continue;
+        };
+
+        if !entry.file_type().is_dir() {
+            continue;
+        }
+
+        let path = entry.path();
+        if path == comic_download_dir {
+            continue;
+        }
+
+        // 下载中的临时章节目录不含有效元数据，跳过即可
+        if entry.file_name().to_string_lossy().starts_with(".下载中-") {
+            walker.skip_current_dir();
+            continue;
+        }
+
+        let chapter_metadata_path = path.join("章节元数据.json");
+        if chapter_metadata_path.is_file() {
+            chapter_metadata_paths.push(chapter_metadata_path);
+            walker.skip_current_dir();
+        }
+    }
+
+    chapter_metadata_paths
 }

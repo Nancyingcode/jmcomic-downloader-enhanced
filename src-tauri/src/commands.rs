@@ -1,14 +1,16 @@
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 use std::{
     fs::File,
     io::{BufRead, BufReader},
-    path::PathBuf,
+    path::{Path, PathBuf},
 };
 
 // TODO: 用`#![allow(clippy::used_underscore_binding)]`来消除警告
 use eyre::{eyre, WrapErr};
 use indexmap::IndexMap;
+use rayon::prelude::*;
 use tauri::AppHandle;
 use tauri_plugin_opener::OpenerExt;
 use tauri_specta::Event;
@@ -638,16 +640,42 @@ pub async fn sync_favorite_folder(app: AppHandle) -> CommandResult<()> {
 pub fn get_downloaded_comics(app: AppHandle) -> Vec<Comic> {
     let download_dir = app.get_config().read().download_dir.clone();
     // 遍历下载目录，获取所有漫画元数据文件的路径和修改时间
-    let mut metadata_path_with_modify_time = Vec::new();
-    for entry in WalkDir::new(&download_dir)
-        .into_iter()
-        .filter_map(Result::ok)
-    {
-        let path = entry.path();
+    // 同时收集章节元数据：遇到含章节元数据的目录后不再深入，避免遍历章节图片
+    let mut metadata_path_with_modify_time: Vec<(PathBuf, SystemTime)> = Vec::new();
+    let mut chapter_metadata_paths: Vec<PathBuf> = Vec::new();
 
+    let walker = WalkDir::new(&download_dir)
+        .into_iter()
+        .filter_entry(|entry| {
+            if !entry.file_type().is_dir() {
+                return true;
+            }
+
+            let path = entry.path();
+            if path == download_dir.as_path() {
+                return true;
+            }
+
+            // 下载中的临时章节目录无需纳入库存扫描
+            if entry.file_name().to_string_lossy().starts_with(".下载中-") {
+                return false;
+            }
+
+            let chapter_metadata_path = path.join("章节元数据.json");
+            if chapter_metadata_path.is_file() {
+                chapter_metadata_paths.push(chapter_metadata_path);
+                return false;
+            }
+
+            true
+        });
+
+    for entry in walker.filter_map(Result::ok) {
         if !entry.is_comic_metadata() {
             continue;
         }
+
+        let path = entry.path();
 
         let metadata = match path
             .metadata()
@@ -682,17 +710,53 @@ pub fn get_downloaded_comics(app: AppHandle) -> Vec<Comic> {
     // 按照文件修改时间排序，最新的排在最前面
     metadata_path_with_modify_time.sort_by(|(_, a), (_, b)| b.cmp(a));
 
-    let mut downloaded_comics = Vec::new();
-    for (metadata_path, _) in metadata_path_with_modify_time {
-        match Comic::from_metadata(&metadata_path) {
-            Ok(comic) => downloaded_comics.push(comic),
-            Err(err) => {
-                let err_title = "获取已下载漫画的过程中遇到错误，已跳过";
-                let message = err.to_message();
-                tracing::error!(err_title, message);
+    // 把章节元数据归属到最近的漫画目录，供每本漫画解析章节时直接使用
+    let comic_download_dirs: HashSet<PathBuf> = metadata_path_with_modify_time
+        .iter()
+        .filter_map(|(metadata_path, _)| metadata_path.parent().map(Path::to_path_buf))
+        .collect();
+
+    let mut chapter_metadata_paths_by_comic_dir: HashMap<PathBuf, Vec<PathBuf>> = HashMap::new();
+    for chapter_metadata_path in chapter_metadata_paths {
+        let Some(chapter_dir) = chapter_metadata_path.parent() else {
+            continue;
+        };
+
+        let mut current_dir = Some(chapter_dir);
+        while let Some(dir) = current_dir {
+            if comic_download_dirs.contains(dir) {
+                chapter_metadata_paths_by_comic_dir
+                    .entry(dir.to_path_buf())
+                    .or_default()
+                    .push(chapter_metadata_path.clone());
+                break;
             }
+            current_dir = dir.parent();
         }
     }
+
+    // 并行读取并反序列化漫画及其章节元数据，避免串行 IO 阻塞
+    let downloaded_comics: Vec<Comic> = metadata_path_with_modify_time
+        .into_par_iter()
+        .filter_map(|(metadata_path, _)| {
+            let chapter_metadata_paths = metadata_path
+                .parent()
+                .and_then(|dir| chapter_metadata_paths_by_comic_dir.get(dir))
+                .map(Vec::as_slice)
+                .unwrap_or(&[]);
+
+            match Comic::from_metadata(&metadata_path, chapter_metadata_paths) {
+                Ok(comic) => Some(comic),
+                Err(err) => {
+                    let err_title = "获取已下载漫画的过程中遇到错误，已跳过";
+                    let message = err.to_message();
+                    tracing::error!(err_title, message);
+                    None
+                }
+            }
+        })
+        .collect();
+
     // 按照漫画ID分组，以方便去重
     let mut comics_by_id: IndexMap<i64, Vec<Comic>> = IndexMap::new();
     for comic in downloaded_comics {
