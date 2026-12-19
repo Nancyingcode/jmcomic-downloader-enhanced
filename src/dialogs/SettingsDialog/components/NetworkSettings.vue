@@ -2,11 +2,12 @@
 import { computed, ref, watch } from 'vue'
 import { useStore } from '../../../store.ts'
 import { commands } from '../../../bindings.ts'
-import { NButton, NInput, NInputGroup, NInputGroupLabel, NInputNumber, NRadioButton, NRadioGroup, useMessage } from 'naive-ui'
+import { NButton, NInput, NInputGroup, NInputGroupLabel, NInputNumber, NRadioButton, NRadioGroup } from 'naive-ui'
+import { useAppMessage } from '../../../useAppMessage.ts'
 
 const store = useStore()
 
-const message = useMessage()
+const message = useAppMessage()
 
 const proxyHost = ref<string>(store.config?.proxyHost ?? '')
 const customApiDomain = ref<string>(store.config?.customApiDomain ?? '')
@@ -31,7 +32,7 @@ const apiLines = computed<ApiLine[]>(() => {
 const fetchedLines = computed(() => apiLines.value.filter((line) => line.domain !== undefined))
 
 watch([() => store.config?.apiDomainMode, () => store.config?.customApiDomain], () => {
-  message.warning('切换线路后可能需要重新登录')
+  message.warning('切换线路后可能需要重新登录', '', { source: 'config', dedupeKey: 'switch-api-route' })
 })
 
 async function fetchApiDomains() {
@@ -43,7 +44,7 @@ async function fetchApiDomains() {
     const result = await commands.fetchApiDomains()
     if (result.status === 'error') {
       console.error(result.error)
-      message.error(`${result.error.err_title}：${result.error.message}`)
+      message.error(`${result.error.err_title}：${result.error.message}`, '', { source: 'config' })
       return
     }
     store.config.fetchedApiDomains = result.data
@@ -52,7 +53,7 @@ async function fetchApiDomains() {
     if (selectedIndex !== -1 && selectedIndex >= result.data.length) {
       store.config.apiDomainMode = 'Domain3'
     }
-    message.success(`已拉取 ${result.data.length} 条可用线路并写入配置，切换线路后可能需要重新登录`)
+    message.success(`已拉取 ${result.data.length} 条可用线路并写入配置，切换线路后可能需要重新登录`, '', { source: 'config' })
   } finally {
     fetchingApiDomains.value = false
   }

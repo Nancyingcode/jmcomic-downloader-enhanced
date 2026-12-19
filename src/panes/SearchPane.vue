@@ -1,15 +1,16 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { commands, SearchSort } from '../bindings.ts'
-import { NSelect, useMessage } from 'naive-ui'
+import { NSelect } from 'naive-ui'
 import { PhListBullets, PhMagnifyingGlass, PhSquaresFour, PhX } from '@phosphor-icons/vue'
 import ComicCard from '../components/ComicCard.vue'
 import PanePager from '../components/PanePager.vue'
 import { useStore } from '../store.ts'
+import { useAppMessage } from '../useAppMessage.ts'
 
 const store = useStore()
 
-const message = useMessage()
+const message = useAppMessage()
 
 const sortOptions: Array<{ label: string; value: SearchSort }> = [
   { label: '最新', value: 'Latest' },
@@ -95,7 +96,7 @@ const totalText = computed(() => (store.searchResult === undefined ? '0' : store
 
 async function search(keyword: string, page: number, sort: SearchSort) {
   if (searching.value) {
-    message.warning('有搜索正在进行，请稍后再试')
+    message.warning('有搜索正在进行，请稍后再试', '', { source: 'search', dedupeKey: 'search-busy' })
     return
   }
 
@@ -117,7 +118,7 @@ async function search(keyword: string, page: number, sort: SearchSort) {
   if ('SearchResult' in searchResultVariant) {
     const respData = searchResultVariant.SearchResult
     if (respData.content.length === 0) {
-      message.warning('什么都没有搜到，请尝试其他关键词')
+      message.warning('什么都没有搜到，请尝试其他关键词', '', { source: 'search' })
       searching.value = false
       return
     }
@@ -239,7 +240,11 @@ async function searchFromHistory(keyword: string) {
         :comic-category="comicInSearch.category"
         :comic-category-sub="comicInSearch.categorySub"
         :comic-downloaded="comicInSearch.isDownloaded"
-        :comic-download-dir="comicInSearch.comicDownloadDir" />
+        :comic-download-dir="comicInSearch.comicDownloadDir"
+        :comic-update-at="comicInSearch.updateAt"
+        :comic-liked="comicInSearch.liked"
+        :comic-favorite="comicInSearch.isFavorite"
+        :layout="viewMode" />
     </div>
     <div v-else class="ui-empty">
       <span>输入关键词或 JM 号开始搜索</span>

@@ -6,6 +6,7 @@ import { getVersion } from '@tauri-apps/api/app'
 import { NAvatar, NButton, NDropdown } from 'naive-ui'
 import type { DropdownOption } from 'naive-ui'
 import {
+  PhBell,
   PhBookOpen,
   PhBookmarkSimple,
   PhBooks,
@@ -23,19 +24,30 @@ import {
 import { useStore } from '../store.ts'
 import type { CurrentTabName } from '../types.ts'
 
-defineProps<{
+const props = defineProps<{
   loggedIn: boolean
   userName?: string
   userPhoto?: string
+  unreadCount?: number
+  unreadErrorCount?: number
 }>()
 
 const emit = defineEmits<{
   (event: 'open-log'): void
+  (event: 'open-message-center'): void
   (event: 'open-settings'): void
   (event: 'open-about'): void
   (event: 'open-login'): void
   (event: 'select-user-menu', key: string | number): void
 }>()
+
+const messageBellTitle = computed(() => {
+  const unreadCount = props.unreadCount ?? 0
+  if (unreadCount === 0) {
+    return '消息中心'
+  }
+  return `消息中心（${unreadCount} 条未读）`
+})
 
 const store = useStore()
 
@@ -161,6 +173,19 @@ async function closeWindow() {
         <span class="speed-chip__pulse" />
         {{ store.downloadSpeed }}
       </span>
+      <button
+        type="button"
+        class="titlebar__icon titlebar__bell"
+        :title="messageBellTitle"
+        @click="emit('open-message-center')">
+        <PhBell :size="18" />
+        <span
+          v-if="(props.unreadCount ?? 0) > 0"
+          class="bell-badge"
+          :class="{ 'bell-badge--error': (props.unreadErrorCount ?? 0) > 0 }">
+          {{ (props.unreadCount ?? 0) > 99 ? '99+' : props.unreadCount }}
+        </span>
+      </button>
       <button type="button" class="titlebar__icon" title="日志" @click="emit('open-log')">
         <PhClockCounterClockwise :size="18" />
       </button>
@@ -394,6 +419,23 @@ async function closeWindow() {
   transition: background .16s ease, border-color .16s ease, color .16s ease;
 }
 .titlebar__icon:hover { background: #fff; border-color: #F4D6BA; color: var(--brand-700); }
+
+.titlebar__bell { position: relative; }
+.bell-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--brand-500);
+  color: #fff;
+  font: 600 9px/16px var(--font-num);
+  text-align: center;
+  box-shadow: 0 0 0 2px #FFFCF7;
+}
+.bell-badge--error { background: var(--danger-500); }
 
 .user-chip {
   height: 34px;

@@ -90,7 +90,10 @@ async function getWeekly() {
         :comic-category="comicInWeekly.category"
         :comic-category-sub="comicInWeekly.category_sub"
         :comic-downloaded="comicInWeekly.is_downloaded"
-        :comic-download-dir="comicInWeekly.comic_download_dir" />
+        :comic-download-dir="comicInWeekly.comic_download_dir"
+        :comic-update-at="comicInWeekly.update_at"
+        :comic-liked="comicInWeekly.liked"
+        :comic-favorite="comicInWeekly.is_favorite" />
     </div>
     <div v-else class="ui-empty">
       <span>正在加载每周必看…</span>

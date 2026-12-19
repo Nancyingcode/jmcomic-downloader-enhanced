@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { MessageReactive, NButton, NPopconfirm, useMessage } from 'naive-ui'
+import { NButton, NPopconfirm, useMessage, type MessageReactive } from 'naive-ui'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { commands, events, UpdateDownloadedComicsEvent } from '../../../bindings.ts'
+import { commands, events } from '../../../bindings.ts'
 import { useStore } from '../../../store.ts'
 import { PhArrowClockwise } from '@phosphor-icons/vue'
+import { useMessageCenterStore } from '../../../stores/messageCenter.ts'
 
 const message = useMessage()
-
+const messageCenter = useMessageCenterStore()
 const store = useStore()
 
 const popConfirmShowing = ref<boolean>(false)
@@ -14,16 +15,12 @@ const popConfirmShowing = ref<boolean>(false)
 const rejectCooldown = ref<number>(0)
 const rejectButtonDisabled = computed(() => rejectCooldown.value > 0)
 
-const countdownInterval = ref<ReturnType<typeof setInterval>>()
+let countdownInterval: ReturnType<typeof setInterval> | undefined
 
-type ProgressData = Extract<UpdateDownloadedComicsEvent, { event: 'CreateDownloadTasksStart' }>['data'] & {
-  progressMessage: MessageReactive
-}
-
-const progresses = ref<Map<number, ProgressData>>(new Map())
 const updating = ref(false)
 const updateCurrent = ref(0)
 const updateTotal = ref(0)
+
 const updateButtonText = computed(() => {
   if (!updating.value) {
     return '更新库存'
@@ -34,85 +31,92 @@ const updateButtonText = computed(() => {
   return `更新中 ${updateCurrent.value}/${updateTotal.value}`
 })
 
-let updateMessage: MessageReactive | undefined
+// 批量更新只保留一条汇总进度提示，明细交给消息中心，避免大量消息弹窗堆叠遮挡界面
+const progressStage = ref<string>('正在获取已下载漫画的最新数据')
+let progressMessage: MessageReactive | undefined
+const updatingComicTitles = new Map<number, string>()
 let unListenUpdateEvent: (() => void) | undefined
 
-function clearProgressMessages() {
-  updateMessage?.destroy()
-  updateMessage = undefined
-  progresses.value.forEach((progress) => {
-    progress.progressMessage.destroy()
-  })
-  progresses.value.clear()
+function progressContent() {
+  if (updateTotal.value === 0) {
+    return progressStage.value
+  }
+  return `${progressStage.value}(${updateCurrent.value}/${updateTotal.value})`
+}
+
+function ensureProgressMessage(stage: string) {
+  progressStage.value = stage
+  if (progressMessage === undefined) {
+    progressMessage = message.loading(() => progressContent(), { duration: 0 })
+  }
+}
+
+function clearProgressMessage() {
+  progressMessage?.destroy()
+  progressMessage = undefined
+  progressStage.value = '正在获取已下载漫画的最新数据'
+  updatingComicTitles.clear()
+}
+
+function finishProgressMessage(type: 'success' | 'error', content: string) {
+  if (progressMessage === undefined) {
+    return
+  }
+  const finishedMessage = progressMessage
+  progressMessage = undefined
+  finishedMessage.type = type
+  finishedMessage.content = content
+  setTimeout(() => finishedMessage.destroy(), type === 'success' ? 5000 : 8000)
 }
 
 onMounted(async () => {
-  unListenUpdateEvent = await events.updateDownloadedComicsEvent.listen(async ({ payload: updateEvent }) => {
+  unListenUpdateEvent = await events.updateDownloadedComicsEvent.listen(({ payload: updateEvent }) => {
     if (updateEvent.event === 'GetComicStart') {
       updating.value = true
       updateCurrent.value = 0
       updateTotal.value = updateEvent.data.total
-      updateMessage?.destroy()
-      updateMessage = message.loading(`正在获取已下载漫画的最新数据(0/${updateTotal.value})`, { duration: 0 })
-    } else if (updateEvent.event === 'GetComicProgress' && updateMessage !== undefined) {
-      const { current, total } = updateEvent.data
-      updateCurrent.value = current
-      updateTotal.value = total
-      updateMessage.content = `正在获取已下载漫画的最新数据(${current}/${total})`
+      ensureProgressMessage('正在获取已下载漫画的最新数据')
+    } else if (updateEvent.event === 'GetComicProgress') {
+      updateCurrent.value = updateEvent.data.current
+      updateTotal.value = updateEvent.data.total
     } else if (updateEvent.event === 'CreateDownloadTasksStart') {
       const { comicId, comicTitle, current, total } = updateEvent.data
-      progresses.value.set(comicId, {
-        comicId,
-        comicTitle,
-        current,
-        total,
-        progressMessage: message.loading(
-          () => {
-            const progressData = progresses.value.get(comicId)
-            if (progressData === undefined) return ''
-            return `${progressData.comicTitle} 正在创建下载任务(${progressData.current}/${progressData.total})`
-          },
-          { duration: 0 },
-        ),
-      })
+      updatingComicTitles.set(comicId, comicTitle)
+      ensureProgressMessage('正在为需要更新的章节创建下载任务')
+      updateCurrent.value = current
+      updateTotal.value = total
     } else if (updateEvent.event === 'CreateDownloadTaskProgress') {
-      const { comicId, current } = updateEvent.data
-      const progressData = progresses.value.get(comicId)
-      if (progressData) {
-        progressData.current = current
-      }
-    } else if (updateEvent.event === 'CreateDownloadTasksEnd' && updateMessage !== undefined) {
+      updateCurrent.value = updateEvent.data.current
+    } else if (updateEvent.event === 'CreateDownloadTasksEnd') {
       const { comicId } = updateEvent.data
-      const progressData = progresses.value.get(comicId)
-      if (progressData) {
-        progressData.progressMessage.type = 'success'
-        progressData.progressMessage.content = `${progressData.comicTitle} 创建下载任务完成(${progressData.current}/${progressData.total})`
-        setTimeout(() => {
-          progressData.progressMessage.destroy()
-          progresses.value.delete(comicId)
-        }, 3000)
-      }
+      const comicTitle = updatingComicTitles.get(comicId) ?? `JM ${comicId}`
+      updatingComicTitles.delete(comicId)
+      messageCenter.push({
+        level: 'success',
+        title: `《${comicTitle}》更新任务已创建`,
+        source: 'downloaded',
+        dedupeKey: `update-comic:${comicId}`,
+      })
     } else if (updateEvent.event === 'GetComicEnd') {
       updating.value = false
-      if (updateMessage !== undefined) {
-        const finishedMessage = updateMessage
-        updateMessage = undefined
-        finishedMessage.type = 'success'
-        finishedMessage.content = '已获取所有已下载漫画的最新数据，并为需要更新的章节创建了下载任务'
-        setTimeout(() => {
-          finishedMessage.destroy()
-        }, 5000)
-      }
+      finishProgressMessage('success', '已获取所有已下载漫画的最新数据并为需要更新的章节创建下载任务')
+      messageCenter.push({
+        level: 'success',
+        title: '更新库存完成',
+        content: '已为需要更新的章节创建下载任务，可在下载队列查看进度',
+        source: 'downloaded',
+        dedupeKey: 'update-downloaded-comics',
+      })
     }
   })
 })
 
 onUnmounted(() => {
   unListenUpdateEvent?.()
-  if (countdownInterval.value !== undefined) {
-    clearInterval(countdownInterval.value)
+  if (countdownInterval !== undefined) {
+    clearInterval(countdownInterval)
   }
-  clearProgressMessages()
+  clearProgressMessage()
 })
 
 async function runUpdate() {
@@ -124,8 +128,13 @@ async function runUpdate() {
   if (result.status === 'error') {
     console.error(result.error)
     updating.value = false
-    clearProgressMessages()
-    message.error(`更新库存失败：${result.error.message}`)
+    clearProgressMessage()
+    messageCenter.push({
+      level: 'error',
+      title: '更新库存失败',
+      content: `${result.error.err_title}：${result.error.message}`,
+      source: 'downloaded',
+    })
     return
   }
 
@@ -161,19 +170,16 @@ function handleButtonClick() {
     popConfirmShowing.value = false
     return
   }
-  // 清理可能存在的旧计时器
-  if (countdownInterval.value !== undefined) {
-    clearInterval(countdownInterval.value)
+  if (countdownInterval !== undefined) {
+    clearInterval(countdownInterval)
   }
   rejectCooldown.value = 10
 
-  countdownInterval.value = setInterval(() => {
+  countdownInterval = setInterval(() => {
     rejectCooldown.value -= 1
     if (rejectCooldown.value <= 0) {
-      if (countdownInterval.value !== undefined) {
-        clearInterval(countdownInterval.value)
-        countdownInterval.value = undefined
-      }
+      clearInterval(countdownInterval)
+      countdownInterval = undefined
     }
   }, 1000)
 }

@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { useStore } from '../../../store.ts'
-import { NCheckbox, NInput, NRadio, NRadioGroup, NTooltip, useMessage } from 'naive-ui'
+import { NCheckbox, NInput, NRadio, NRadioGroup, NTooltip } from 'naive-ui'
+import { useAppMessage } from '../../../useAppMessage.ts'
 
 const store = useStore()
 
-const message = useMessage()
+const message = useAppMessage()
 
 const dirFmt = ref<string>(store.config?.dirFmt ?? '')
 
 watch([() => store.config?.apiDomainMode, () => store.config?.customApiDomain], () => {
-  message.warning('切换线路后可能需要重新登录')
+  message.warning('切换线路后可能需要重新登录', '', { source: 'config', dedupeKey: 'switch-api-route' })
 })
 </script>
 

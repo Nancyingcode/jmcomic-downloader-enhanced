@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { commands, FavoriteSort } from '../bindings.ts'
-import { DropdownOption, NDropdown, NSelect, SelectProps, useMessage } from 'naive-ui'
+import { DropdownOption, NDropdown, NSelect, SelectProps } from 'naive-ui'
+import { useAppMessage } from '../useAppMessage.ts'
 import { PhArrowsClockwise, PhDotsThree } from '@phosphor-icons/vue'
 import ComicCard from '../components/ComicCard.vue'
 import PanePager from '../components/PanePager.vue'
@@ -10,7 +11,7 @@ import DownloadAllFavoriteButton from '../components/DownloadAllFavoriteButton.v
 
 const store = useStore()
 
-const message = useMessage()
+const message = useAppMessage()
 
 const sortOptions: SelectProps['options'] = [
   { label: '收藏时间', value: 'FavoriteTime' },
@@ -78,7 +79,7 @@ async function syncFavoriteFolder() {
     return
   }
   await getFavourite(0, 1, 'FavoriteTime')
-  message.success('收藏夹已同步')
+  message.success('收藏夹已同步', '', { source: 'favorite' })
 }
 </script>
 
@@ -131,7 +132,8 @@ async function syncFavoriteFolder() {
         :comic-category="comicInFavorite.category"
         :comic-category-sub="comicInFavorite.categorySub"
         :comic-downloaded="comicInFavorite.isDownloaded"
-        :comic-download-dir="comicInFavorite.comicDownloadDir" />
+        :comic-download-dir="comicInFavorite.comicDownloadDir"
+        :comic-favorite="true" />
     </div>
     <div v-else class="ui-empty">
       <span>登录后查看收藏夹</span>

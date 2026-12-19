@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { commands } from '../bindings.ts'
-import { NButton, NCheckbox, NDialog, NModal, NTooltip, useMessage } from 'naive-ui'
+import { NButton, NCheckbox, NDialog, NModal, NTooltip } from 'naive-ui'
 import FloatLabelInput from '../components/FloatLabelInput.vue'
+import { useAppMessage } from '../useAppMessage.ts'
 import { useStore } from '../store.ts'
 
 const store = useStore()
 
-const message = useMessage()
+const message = useAppMessage()
 
 const showing = defineModel<boolean>('showing', { required: true })
 

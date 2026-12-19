@@ -9,7 +9,6 @@ import {
   NModal,
   NSelect,
   NTag,
-  useNotification,
   NIcon,
 } from 'naive-ui'
 import {
@@ -28,6 +27,7 @@ import {
 import { appDataDir, basename } from '@tauri-apps/api/path'
 import { path } from '@tauri-apps/api'
 import { useStore } from '../store.ts'
+import { useMessageCenterStore } from '../stores/messageCenter.ts'
 import { open } from '@tauri-apps/plugin-dialog'
 import { VList } from 'virtua/vue'
 import { PhArrowDown, PhArrowUp } from '@phosphor-icons/vue'
@@ -52,7 +52,7 @@ type LogRecord = LogMetadata & {
 
 const store = useStore()
 
-const notification = useNotification()
+const messageCenter = useMessageCenterStore()
 
 const showing = defineModel<boolean>('showing', { required: true })
 
@@ -127,22 +127,12 @@ onMounted(async () => {
   }
   // 检查日志目录大小
   if (result.data > 50 * 1024 * 1024) {
-    notification.warning({
+    messageCenter.push({
+      level: 'warning',
       title: '日志目录大小超过50MB，请及时清理日志文件',
-      description: () => (
-        <>
-          <div>
-            点击右上角的 <span class="bg-gray-2 px-1">日志</span> 按钮
-          </div>
-          <div>
-            里边有 <span class="bg-gray-2 px-1">打开日志目录</span> 按钮
-          </div>
-          <div>
-            你也可以在里边取消勾选 <span class="bg-gray-2 px-1">输出文件日志</span>
-          </div>
-          <div>这样将不再产生文件日志</div>
-        </>
-      ),
+      content: '可在日志弹窗中点击「打开日志目录」，或取消勾选「输出文件日志」',
+      source: 'log',
+      dedupeKey: 'log-dir-size',
     })
   }
 })
@@ -174,10 +164,14 @@ onMounted(() => {
       triggerRef(liveLogRecords)
 
       if (logRecord.level === 'ERROR') {
-        notification.error({
-          title: (logRecord.fields['err_title'] as string) || 'Error',
-          description: (logRecord.fields['message'] as string) || 'Unknown Error',
-          duration: 0,
+        const title = (logRecord.fields['err_title'] as string) || 'Error'
+        const content = (logRecord.fields['message'] as string) || 'Unknown Error'
+        messageCenter.push({
+          level: 'error',
+          title,
+          content,
+          source: 'log',
+          dedupeKey: `log-error:${title}:${content}`,
         })
       }
     })

@@ -1,77 +1,98 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useStore } from '../store.ts'
-import { commands, DownloadAllFavoritesEvent, events } from '../bindings.ts'
-import { MessageReactive, NButton, NPopconfirm, useMessage } from 'naive-ui'
+import { commands, events } from '../bindings.ts'
+import { NButton, NPopconfirm, useMessage, type MessageReactive } from 'naive-ui'
+import { useMessageCenterStore } from '../stores/messageCenter.ts'
 
 const store = useStore()
+
+const message = useMessage()
+const messageCenter = useMessageCenterStore()
 
 const popConfirmShowing = ref<boolean>(false)
 
 const rejectCooldown = ref<number>(0)
 const rejectButtonDisabled = computed(() => rejectCooldown.value > 0)
 
-const countdownInterval = ref<ReturnType<typeof setInterval>>(setInterval(() => {}, 1000))
+let countdownInterval: ReturnType<typeof setInterval> | undefined
 
-type ProgressData = Extract<DownloadAllFavoritesEvent, { event: 'StartCreateDownloadTasks' }>['data'] & {
-  progressMessage: MessageReactive
+// 批量任务只保留一条汇总进度提示，避免每本漫画各弹一条永久 loading 遮挡界面
+const progressText = ref<string>('正在创建下载任务')
+let progressMessage: MessageReactive | undefined
+let unListenDownloadAllFavorites: (() => void) | undefined
+
+function stopCountdown() {
+  if (countdownInterval !== undefined) {
+    clearInterval(countdownInterval)
+    countdownInterval = undefined
+  }
 }
 
-const message = useMessage()
+function finishProgressMessage(type: 'success' | 'error', content: string) {
+  if (progressMessage === undefined) {
+    return
+  }
+  const finishedMessage = progressMessage
+  progressMessage = undefined
+  finishedMessage.type = type
+  finishedMessage.content = content
+  setTimeout(() => finishedMessage.destroy(), type === 'success' ? 3000 : 5000)
+}
 
-const progresses = ref<Map<number, ProgressData>>(new Map())
-let prepareMessage: MessageReactive | undefined
+function resetProgress() {
+  progressMessage?.destroy()
+  progressMessage = undefined
+  progressText.value = '正在创建下载任务'
+}
 
 onMounted(async () => {
-  await events.downloadAllFavoritesEvent.listen(({ payload }) => {
+  unListenDownloadAllFavorites = await events.downloadAllFavoritesEvent.listen(({ payload }) => {
     if (payload.event === 'GetFavoritesStart') {
-      prepareMessage = message.loading('正在获取收藏夹', { duration: 0 })
-    } else if (payload.event === 'GetComicsProgress' && prepareMessage !== undefined) {
+      resetProgress()
+      progressText.value = '正在获取收藏夹'
+      progressMessage = message.loading(() => progressText.value, { duration: 0 })
+    } else if (payload.event === 'GetComicsProgress') {
       const { current, total } = payload.data
-      prepareMessage.content = `正在获取收藏夹中的漫画(${current}/${total})`
+      progressText.value = `正在获取收藏夹中的漫画(${current}/${total})`
     } else if (payload.event === 'StartCreateDownloadTasks') {
-      const { comicId, comicTitle, current, total } = payload.data
-      progresses.value.set(comicId, {
-        comicId,
-        comicTitle,
-        current,
-        total,
-        progressMessage: message.loading(
-          () => {
-            const progressData = progresses.value.get(comicId)
-            if (progressData === undefined) return ''
-            return `${progressData.comicTitle} 正在创建下载任务(${progressData.current}/${progressData.total})`
-          },
-          { duration: 0 },
-        ),
+      const { current, total } = payload.data
+      progressText.value = `正在创建下载任务(${current}/${total})`
+    } else if (payload.event === 'GetComicsEnd') {
+      finishProgressMessage('success', '已为收藏夹中需要下载的漫画创建下载任务')
+      messageCenter.push({
+        level: 'success',
+        title: '收藏夹下载任务已创建完成',
+        content: '可在下载队列查看章节进度',
+        source: 'favorite',
+        dedupeKey: 'download-all-favorites',
       })
-    } else if (payload.event === 'CreatingDownloadTask') {
-      const { comicId, current } = payload.data
-      const progressData = progresses.value.get(comicId)
-      if (progressData) {
-        progressData.current = current
-      }
-    } else if (payload.event === 'EndCreateDownloadTasks') {
-      const { comicId } = payload.data
-      const progressData = progresses.value.get(comicId)
-      if (progressData) {
-        progressData.progressMessage.type = 'success'
-        progressData.progressMessage.content = `${progressData.comicTitle} 创建下载任务完成(${progressData.current}/${progressData.total})`
-        setTimeout(() => {
-          progressData.progressMessage.destroy()
-          progresses.value.delete(comicId)
-        }, 3000)
-      }
-    } else if (payload.event === 'GetComicsEnd' && prepareMessage !== undefined) {
-      prepareMessage.type = 'success'
-      prepareMessage.content = '成功获取收藏夹中所有的漫画'
-      setTimeout(() => {
-        prepareMessage?.destroy()
-        prepareMessage = undefined
-      }, 3000)
     }
   })
 })
+
+onUnmounted(() => {
+  unListenDownloadAllFavorites?.()
+  stopCountdown()
+  progressMessage?.destroy()
+  progressMessage = undefined
+})
+
+async function startDownloadAllFavorites(): Promise<boolean> {
+  const result = await commands.downloadAllFavorites()
+  if (result.status === 'error') {
+    console.error(result.error)
+    resetProgress()
+    messageCenter.push({
+      level: 'error',
+      title: '下载整个收藏夹失败',
+      content: `${result.error.err_title}：${result.error.message}`,
+      source: 'favorite',
+    })
+    return false
+  }
+  return true
+}
 
 async function agree() {
   if (store.config === undefined) {
@@ -84,43 +105,22 @@ async function agree() {
 
   popConfirmShowing.value = false
 
-  const result = await commands.downloadAllFavorites()
-  if (result.status === 'error') {
-    console.error(result.error)
-    prepareMessage?.destroy()
-    progresses.value.forEach((progress) => {
-      progress.progressMessage.destroy()
-    })
-    progresses.value.clear()
-    return
-  }
+  await startDownloadAllFavorites()
 }
 
 async function reject() {
   popConfirmShowing.value = false
-  const result = await commands.downloadAllFavorites()
-  if (result.status === 'error') {
-    console.error(result.error)
-    prepareMessage?.destroy()
-    progresses.value.forEach((progress) => {
-      progress.progressMessage.destroy()
-    })
-    progresses.value.clear()
-    return
-  }
+  await startDownloadAllFavorites()
 }
 
 function handleDownloadClick() {
-  // 清理可能存在的旧计时器
-  if (countdownInterval.value) {
-    clearInterval(countdownInterval.value)
-  }
+  stopCountdown()
   rejectCooldown.value = 10
 
-  countdownInterval.value = setInterval(() => {
+  countdownInterval = setInterval(() => {
     rejectCooldown.value -= 1
     if (rejectCooldown.value <= 0) {
-      clearInterval(countdownInterval.value)
+      stopCountdown()
     }
   }, 1000)
 }

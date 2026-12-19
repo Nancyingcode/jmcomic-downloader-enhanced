@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { commands, type Config } from './bindings.ts'
-import { useMessage } from 'naive-ui'
 import LoginDialog from './dialogs/LoginDialog.vue'
+import MessageCenterDialog from './dialogs/MessageCenterDialog.vue'
+import { useAppMessage } from './useAppMessage.ts'
+import { useMessageCenterStore } from './stores/messageCenter.ts'
 import SearchPane from './panes/SearchPane.vue'
 import ChapterPane from './panes/ChapterPane/ChapterPane.vue'
 import ProgressesPane from './panes/ProgressesPane/ProgressesPane.vue'
@@ -17,12 +19,14 @@ import ImmersiveTitlebar from './components/ImmersiveTitlebar.vue'
 
 const store = useStore()
 
-const message = useMessage()
+const message = useAppMessage()
+const messageCenter = useMessageCenterStore()
 
 const loginDialogShowing = ref<boolean>(false)
 const aboutDialogShowing = ref<boolean>(false)
 const logViewerShowing = ref<boolean>(false)
 const settingsDialogShowing = ref<boolean>(false)
+const messageCenterShowing = ref<boolean>(false)
 
 const isLoggedIn = computed<boolean>(() => store.userProfile !== undefined)
 
@@ -72,7 +76,7 @@ function logout() {
     store.config.username = ''
     store.config.password = ''
   }
-  message.success('已登出')
+  message.success('已登出', '', { source: 'login' })
 }
 
 watch(
@@ -88,7 +92,7 @@ watch(
       return
     }
     store.lastSyncedAt = Date.now()
-    message.success('保存配置成功')
+    message.success('保存配置成功', '', { source: 'config', dedupeKey: 'config-save' })
   },
   { deep: true },
 )
@@ -114,7 +118,7 @@ onMounted(async () => {
       return
     }
     store.userProfile = result.data
-    message.success('自动登录成功')
+    message.success('自动登录成功', '', { source: 'login' })
   }
 })
 </script>
@@ -125,7 +129,10 @@ onMounted(async () => {
       :logged-in="isLoggedIn"
       :user-name="store.userProfile?.username"
       :user-photo="store.userProfile?.photo"
+      :unread-count="messageCenter.unreadCount"
+      :unread-error-count="messageCenter.unreadErrorCount"
       @open-log="logViewerShowing = true"
+      @open-message-center="messageCenterShowing = true"
       @open-settings="settingsDialogShowing = true"
       @open-about="aboutDialogShowing = true"
       @open-login="loginDialogShowing = true"
@@ -145,6 +152,7 @@ onMounted(async () => {
     </main>
 
     <LoginDialog v-model:showing="loginDialogShowing" />
+    <MessageCenterDialog v-model:showing="messageCenterShowing" />
     <AboutDialog v-model:showing="aboutDialogShowing" />
     <LogDialog v-model:showing="logViewerShowing" />
     <SettingsDialog v-model:showing="settingsDialogShowing" />
