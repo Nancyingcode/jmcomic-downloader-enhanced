@@ -18,12 +18,10 @@ use tokio::{
 use tracing::{instrument, Instrument};
 
 use crate::{
-    downloader::{
-        download_img_task::{calculate_block_num, DownloadImgTask},
-        download_task_state::DownloadTaskState,
-    },
+    downloader::{download_img_task::DownloadImgTask, download_task_state::DownloadTaskState},
     events::DownloadEvent,
     extensions::{AppHandleExt, EyreReportToMessage},
+    image_utils::calculate_block_num,
     jm_client::IMAGE_DOMAIN,
     types::{ChapterInfo, Comic},
 };

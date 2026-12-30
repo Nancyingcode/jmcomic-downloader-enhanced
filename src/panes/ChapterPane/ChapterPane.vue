@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { commands } from '../../bindings.ts'
+import type { ChapterInfo } from '../../bindings.ts'
 import { useStore } from '../../store.ts'
 import { PhArrowClockwise, PhFolderOpen, PhPencilSimple } from '@phosphor-icons/vue'
 import ChapterDownloadPanel from './components/ChapterDownloadPanel.vue'
 import ChapterExportPanel from './components/ChapterExportPanel.vue'
 import ComicCover from '../../components/ComicCover.vue'
+import ChapterImagePreview from '../../components/ChapterImagePreview.vue'
 import { useMessage } from 'naive-ui'
 
 export type ChapterPaneMode = 'download' | 'export'
@@ -16,6 +18,7 @@ const message = useMessage()
 
 const chapterPaneMode = ref<ChapterPaneMode>('download')
 const reloading = ref(false)
+const previewChapter = ref<ChapterInfo>()
 
 const totalChapters = computed(() => store.pickedComic?.chapterInfos.length ?? 0)
 const downloadedChapters = computed(
@@ -34,8 +37,13 @@ watch(
   () => store.pickedComic,
   () => {
     chapterPaneMode.value = 'download'
+    previewChapter.value = undefined
   },
 )
+
+function openChapterPreview(chapter: ChapterInfo) {
+  previewChapter.value = chapter
+}
 
 async function reloadPickedComic() {
   if (store.pickedComic === undefined || reloading.value) {
@@ -144,12 +152,20 @@ async function showComicDownloadDirInFileManager() {
         v-if="chapterPaneMode === 'download'"
         v-model:chapter-pane-mode="chapterPaneMode"
         :reload="reloadPickedComic"
-        :reloading="reloading" />
+        :reloading="reloading"
+        @preview="openChapterPreview" />
       <ChapterExportPanel
         v-else
         v-model:chapter-pane-mode="chapterPaneMode"
         :reload="reloadPickedComic"
-        :reloading="reloading" />
+        :reloading="reloading"
+        @preview="openChapterPreview" />
+      <ChapterImagePreview
+        v-if="previewChapter !== undefined"
+        :key="`${store.pickedComic.id}:${previewChapter.chapterId}`"
+        :comic="store.pickedComic"
+        :chapter="previewChapter"
+        @close="previewChapter = undefined" />
     </template>
   </div>
 </template>

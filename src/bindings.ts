@@ -51,6 +51,22 @@ async getComic(aid: number) : Promise<Result<Comic, CommandError>> {
     else return { status: "error", error: e  as any };
 }
 },
+async getChapterPreview(comic: Comic, chapterId: number) : Promise<Result<ChapterPreview, CommandError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_chapter_preview", { comic, chapterId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getChapterPreviewImage(comic: Comic, chapterId: number, imageIndex: number, source: ChapterPreviewSource) : Promise<Result<ChapterPreviewImageData, CommandError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_chapter_preview_image", { comic, chapterId, imageIndex, source }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async getFavoriteFolder(folderId: number, page: number, sort: FavoriteSort) : Promise<Result<GetFavoriteResult, CommandError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("get_favorite_folder", { folderId, page, sort }) };
@@ -283,6 +299,10 @@ isPdfExported: boolean;
  * 是否曾导出过 CBZ
  */
 isCbzExported: boolean; isDownloaded?: boolean | null; chapterDownloadDir?: string | null }
+export type ChapterPreview = { chapterId: number; chapterTitle: string; source: ChapterPreviewSource; images: ChapterPreviewImage[] }
+export type ChapterPreviewImage = { index: number; name: string }
+export type ChapterPreviewImageData = { name: string; mime: string; data: number[]; source: ChapterPreviewSource }
+export type ChapterPreviewSource = "Local" | "Online"
 export type Comic = { id: number; name: string; addtime: string; description: string; total_views: string; likes: string; chapterInfos: ChapterInfo[]; series_id: string; comment_total: string; author: string[]; tags: string[]; works: string[]; actors: string[]; related_list: RelatedListRespData[]; liked: boolean; is_favorite: boolean; is_aids: boolean; isDownloaded?: boolean | null; comicDownloadDir?: string | null }
 export type ComicInFavorite = { id: number; author: string; description: string | null; name: string; latestEp: string | null; latestEpAid: string | null; image: string; category: CategoryRespData; categorySub: CategorySubRespData; isDownloaded: boolean; comicDownloadDir: string }
 export type ComicInSearch = { id: number; author: string; name: string; image: string; category: CategoryRespData; categorySub: CategorySubRespData; liked: boolean; isFavorite: boolean; updateAt: number; isDownloaded: boolean; comicDownloadDir: string }
@@ -318,7 +338,7 @@ export type ExportSkipMode =
 export type FavoriteFolderRespData = { FID: string; UID: string; name: string }
 export type FavoriteSort = "FavoriteTime" | "UpdateTime"
 export type GetFavoriteResult = { list: ComicInFavorite[]; folderList: FavoriteFolderRespData[]; total: number; count: number }
-export type GetUserProfileRespData = { uid: string; username: string; email: string; emailverified: string; photo: string; fname: string | null; gender: string; message: string | null; coin: number; album_favorites: number; s: string; level_name: string; level: number; nextLevelExp: number; exp: string; expPercent: number; album_favorites_max: number; ad_free: boolean; charge: string; jar: string; invitation_qrcode: string; invitation_url: string; invited_cnt: string }
+export type GetUserProfileRespData = { uid: string; username: string; email: string; emailverified: string; photo: string; fname?: string | null; gender: string; message: string | null; coin: number; album_favorites: number; s: string; level_name: string; level: number; nextLevelExp: number; exp: string; expPercent: number; album_favorites_max: number; ad_free: boolean; charge: string; jar: string; invitation_qrcode: string; invitation_url: string; invited_cnt: string }
 export type GetWeeklyInfoRespData = { categories: CategoryInWeeklyInfo[]; type: WeeklyType[] }
 export type GetWeeklyResult = { total: number; list: ComicInWeekly[] }
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key in string]: JsonValue }
