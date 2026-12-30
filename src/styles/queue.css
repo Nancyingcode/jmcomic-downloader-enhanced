@@ -303,6 +303,29 @@
   color: var(--ink-400);
   white-space: nowrap;
 }
+.chap__preview {
+  width: 25px;
+  height: 25px;
+  padding: 0;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink-400);
+  opacity: .62;
+  cursor: pointer;
+  transition: opacity .16s ease, color .16s ease, background .16s ease, border-color .16s ease;
+}
+.chap:hover .chap__preview,
+.chap__preview:focus-visible { opacity: 1; }
+.chap__preview:hover {
+  border-color: #F4D6BA;
+  background: var(--brand-50);
+  color: var(--brand-700);
+}
+.chap--disabled .chap__preview { opacity: 1; }
 
 .chap--downloaded { background: #F2FAF6; border-color: #D5EDE0; color: #3D6352; }
 .chap--downloaded .chap__check { background: var(--success-500); border-color: var(--success-500); }

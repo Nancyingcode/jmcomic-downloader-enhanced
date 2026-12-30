@@ -20,6 +20,7 @@ use tokio::time::sleep;
 use tracing::{instrument, Instrument};
 use walkdir::WalkDir;
 
+use crate::chapter_preview::{ChapterPreview, ChapterPreviewImageData, ChapterPreviewSource};
 use crate::config::{ApiDomainMode, Config};
 use crate::errors::{CommandError, CommandResult};
 use crate::events::{DownloadAllFavoritesEvent, UpdateDownloadedComicsEvent};
@@ -29,7 +30,7 @@ use crate::types::{
     ChapterInfo, Comic, ComicInFavorite, ComicInSearch, ComicInWeekly, FavoriteSort,
     GetFavoriteResult, GetWeeklyResult, LogMetadata, SearchResultVariant, SearchSort,
 };
-use crate::{export, logger, utils};
+use crate::{chapter_preview, export, logger, utils};
 
 #[tauri::command]
 #[specta::specta]
@@ -188,6 +189,36 @@ pub async fn get_comic(app: AppHandle, aid: i64) -> CommandResult<Comic> {
         .map_err(|err| CommandError::from("获取漫画信息失败", err))?;
 
     Ok(comic)
+}
+
+#[allow(clippy::needless_pass_by_value)]
+#[tauri::command(async)]
+#[specta::specta]
+#[instrument(level = "error", skip_all, fields(comic_id = comic.id, chapter_id = chapter_id))]
+pub async fn get_chapter_preview(
+    app: AppHandle,
+    comic: Comic,
+    chapter_id: i64,
+) -> CommandResult<ChapterPreview> {
+    chapter_preview::get_chapter_preview(&app, &comic, chapter_id)
+        .await
+        .map_err(|err| CommandError::from("获取章节预览失败", err))
+}
+
+#[allow(clippy::needless_pass_by_value)]
+#[tauri::command(async)]
+#[specta::specta]
+#[instrument(level = "error", skip_all, fields(comic_id = comic.id, chapter_id = chapter_id, image_index = image_index, source = ?source))]
+pub async fn get_chapter_preview_image(
+    app: AppHandle,
+    comic: Comic,
+    chapter_id: i64,
+    image_index: usize,
+    source: ChapterPreviewSource,
+) -> CommandResult<ChapterPreviewImageData> {
+    chapter_preview::get_chapter_preview_image(&app, &comic, chapter_id, image_index, source)
+        .await
+        .map_err(|err| CommandError::from("获取章节预览图片失败", err))
 }
 
 #[tauri::command(async)]

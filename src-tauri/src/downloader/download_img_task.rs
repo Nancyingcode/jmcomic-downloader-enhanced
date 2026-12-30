@@ -10,7 +10,7 @@ use bytes::Bytes;
 use eyre::WrapErr;
 use image::codecs::png;
 use image::codecs::png::PngEncoder;
-use image::{ImageFormat, RgbImage};
+use image::ImageFormat;
 use tauri::AppHandle;
 use tokio::{
     sync::{watch, SemaphorePermit},
@@ -21,8 +21,8 @@ use tracing::instrument;
 use crate::{
     downloader::{download_task::DownloadTask, download_task_state::DownloadTaskState},
     extensions::{AppHandleExt, EyreReportToMessage},
+    image_utils::decode_and_restore_img,
     types::DownloadFormat,
-    utils,
 };
 
 pub struct DownloadImgTask {
@@ -244,22 +244,6 @@ impl DownloadImgTask {
     }
 }
 
-pub fn calculate_block_num(scramble_id: i64, id: i64, filename: &str) -> u32 {
-    if id < scramble_id {
-        0
-    } else if id < 268_850 {
-        10
-    } else {
-        let x = if id < 421_926 { 10 } else { 8 };
-        let s = format!("{id}{filename}");
-        let s = utils::md5_hex(&s);
-        let mut block_num = s.chars().last().unwrap() as u32;
-        block_num %= x;
-        block_num = block_num * 2 + 2;
-        block_num
-    }
-}
-
 #[instrument(
     level = "error",
     skip_all,
@@ -288,15 +272,7 @@ async fn save_img(
     let current_span = tracing::Span::current();
     let process_img = move || -> eyre::Result<()> {
         let _enter = current_span.enter();
-        let mut src_img = image::load_from_memory(&src_img_data)
-            .wrap_err("解码图片失败")?
-            .to_rgb8();
-
-        let dst_img = if block_num == 0 {
-            src_img
-        } else {
-            stitch_img(&mut src_img, block_num)
-        };
+        let dst_img = decode_and_restore_img(&src_img_data, block_num)?;
 
         let mut dst_img_data = Vec::new();
         match download_format {
@@ -329,30 +305,4 @@ async fn save_img(
     let result = receiver.await?;
     tracing::trace!("图片成功保存到磁盘");
     result
-}
-
-fn stitch_img(src_img: &mut RgbImage, block_num: u32) -> RgbImage {
-    let (width, height) = src_img.dimensions();
-    let mut stitched_img = image::ImageBuffer::new(width, height);
-    let remainder_height = height % block_num;
-    for i in 0..block_num {
-        let mut block_height = height / block_num;
-        let src_img_y_start = height - (block_height * (i + 1)) - remainder_height;
-        let mut dst_img_y_start = block_height * i;
-        if i == 0 {
-            block_height += remainder_height;
-        } else {
-            dst_img_y_start += remainder_height;
-        }
-
-        for y in 0..block_height {
-            let src_y = src_img_y_start + y;
-            let dst_y = dst_img_y_start + y;
-            for x in 0..width {
-                stitched_img.put_pixel(x, dst_y, *src_img.get_pixel(x, src_y));
-            }
-        }
-    }
-
-    stitched_img
 }

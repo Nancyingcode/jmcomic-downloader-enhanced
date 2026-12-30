@@ -6,7 +6,7 @@ import { useStore } from '../../../store.ts'
 import { DropdownOption, NDropdown } from 'naive-ui'
 import { ChapterPaneMode } from '../ChapterPane.vue'
 import { SelectionAreaApi } from '../../../types.ts'
-import { PhArrowClockwise, PhCheck, PhFilePdf, PhFileZip } from '@phosphor-icons/vue'
+import { PhArrowClockwise, PhCheck, PhEye, PhFilePdf, PhFileZip } from '@phosphor-icons/vue'
 
 const store = useStore()
 
@@ -16,6 +16,9 @@ const props = defineProps<{
 }>()
 
 const chapterPaneMode = defineModel<ChapterPaneMode>('chapterPaneMode', { required: true })
+const emit = defineEmits<{
+  preview: [chapter: ChapterInfo]
+}>()
 
 const selectionOptions: PartialSelectionOptions = {
   selectables: '.selectable',
@@ -246,6 +249,11 @@ const ChapterItem = defineComponent({
       }
     }
 
+    function openPreview(event: MouseEvent) {
+      event.stopPropagation()
+      emit('preview', props.chapter)
+    }
+
     const statusText = computed(() => {
       if (exporting.value) return '导出中…'
       if (downloading.value) {
@@ -285,6 +293,15 @@ const ChapterItem = defineComponent({
           {props.chapter.chapterTitle}
         </span>
         <span class="chap__status">{statusText.value}</span>
+        <button
+          type="button"
+          class="chap__preview"
+          title={downloaded.value ? '本地优先预览' : '在线预览'}
+          aria-label={`预览${props.chapter.chapterTitle}`}
+          onMousedown={(event: MouseEvent) => event.stopPropagation()}
+          onClick={openPreview}>
+          <PhEye size={14} />
+        </button>
       </div>
     )
   },

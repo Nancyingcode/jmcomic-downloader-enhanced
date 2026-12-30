@@ -14,6 +14,7 @@ use crate::errors::install_custom_eyre_handler;
 use crate::export::ComicExportLock;
 use crate::jm_client::JmClient;
 
+mod chapter_preview;
 mod commands;
 mod config;
 mod downloader;
@@ -21,6 +22,7 @@ mod errors;
 mod events;
 mod export;
 mod extensions;
+mod image_utils;
 mod jm_client;
 mod logger;
 mod responses;
@@ -46,6 +48,8 @@ pub fn run() {
             login,
             search,
             get_comic,
+            get_chapter_preview,
+            get_chapter_preview_image,
             get_favorite_folder,
             get_weekly_info,
             get_weekly,
