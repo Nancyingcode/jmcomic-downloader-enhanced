@@ -92,8 +92,10 @@ jobs:
           }
           $keyPath = Join-Path $env:RUNNER_TEMP 'jm-updater.key'
           Set-Content -Path $keyPath -Value $env:TAURI_SIGNING_PRIVATE_KEY -NoNewline -Encoding ascii
-          $password = if ($null -eq $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD) { '' } else { $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD }
-          pnpm tauri signer sign -f $keyPath -p $password "artifacts/jmcomic-downloader_${{ env.VERSION }}_windows_x64.exe"
+          # 空口令作为命令行参数会被 PowerShell 丢弃，导致 -p 吞掉文件参数；改用 CLI 支持的环境变量传参
+          $env:TAURI_PRIVATE_KEY_PATH = $keyPath
+          $env:TAURI_PRIVATE_KEY_PASSWORD = if ($null -eq $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD) { '' } else { $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD }
+          pnpm tauri signer sign "artifacts/jmcomic-downloader_${{ env.VERSION }}_windows_x64.exe"
           Remove-Item -Path $keyPath -Force
 
       - name: Generate update manifest and checksums
