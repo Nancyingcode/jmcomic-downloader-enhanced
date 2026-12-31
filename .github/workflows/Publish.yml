@@ -66,6 +66,9 @@ jobs:
 
       - name: Build tauri app
         uses: tauri-apps/tauri-action@v0
+        with:
+          # MSI 打包器要求预发布标识必须为纯数字，enhanced 版本号只能打 NSIS
+          args: --bundles nsis
 
       - name: Create artifacts directory
         run: mkdir -p artifacts
