@@ -4,16 +4,24 @@ import { ref } from 'vue'
 import { path } from '@tauri-apps/api'
 import { appDataDir } from '@tauri-apps/api/path'
 import { useStore } from '../../store.ts'
+import { useUpdateStore } from '../../stores/update.ts'
 import { NButton, NDialog, NModal } from 'naive-ui'
 import DownloadSettings from './components/DownloadSettings.vue'
 import NetworkSettings from './components/NetworkSettings.vue'
 import ExportSettings from './components/ExportSettings.vue'
+import UpdateSettings from './components/UpdateSettings.vue'
 
 const store = useStore()
+const updateStore = useUpdateStore()
 
 const showing = defineModel<boolean>('showing', { required: true })
 
 const currentTabName = ref<string>('download_settings')
+
+function handleOpenUpdate() {
+  showing.value = false
+  updateStore.openDialog(true)
+}
 
 async function showConfigInFileManager() {
   const configName = 'config.json'
@@ -51,11 +59,19 @@ async function showConfigInFileManager() {
             @click="currentTabName = 'export_settings'">
             导出相关
           </button>
+          <button
+            type="button"
+            class="ui-seg__item"
+            :class="{ 'is-active': currentTabName === 'update_settings' }"
+            @click="currentTabName = 'update_settings'">
+            更新与推送
+          </button>
         </div>
 
         <div v-show="currentTabName === 'download_settings'"><DownloadSettings /></div>
         <div v-show="currentTabName === 'network_settings'"><NetworkSettings /></div>
         <div v-show="currentTabName === 'export_settings'"><ExportSettings /></div>
+        <div v-show="currentTabName === 'update_settings'"><UpdateSettings @open-update="handleOpenUpdate" /></div>
 
         <n-button class="ml-auto mt-2" size="small" @click="showConfigInFileManager">打开配置目录</n-button>
       </div>

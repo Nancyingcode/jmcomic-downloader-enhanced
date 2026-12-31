@@ -9,6 +9,7 @@ mod log_metadata;
 mod proxy_mode;
 mod search_result;
 mod search_sort;
+mod update;
 
 pub use chapter_info::*;
 pub use comic::*;
@@ -21,6 +22,7 @@ pub use log_metadata::*;
 pub use proxy_mode::*;
 pub use search_result::*;
 pub use search_sort::*;
+pub use update::*;
 
 use serde::{Deserialize, Serialize};
 use specta::Type;

@@ -1,6 +1,6 @@
 use events::{
     DownloadAllFavoritesEvent, DownloadEvent, ExportCbzEvent, ExportPdfEvent, LogEvent,
-    UpdateDownloadedComicsEvent,
+    UpdateDownloadedComicsEvent, UpdateEvent,
 };
 use eyre::WrapErr;
 use parking_lot::RwLock;
@@ -13,6 +13,10 @@ use crate::downloader::download_manager::DownloadManager;
 use crate::errors::install_custom_eyre_handler;
 use crate::export::ComicExportLock;
 use crate::jm_client::JmClient;
+use crate::updater::{
+    cancel_update_download, check_for_update, download_update, get_update_state, install_update,
+    open_update_path, open_update_url, restore_pending_download_tasks, UpdateManager,
+};
 
 mod chapter_preview;
 mod commands;
@@ -27,6 +31,7 @@ mod jm_client;
 mod logger;
 mod responses;
 mod types;
+mod updater;
 mod utils;
 mod window_state;
 
@@ -77,6 +82,13 @@ pub fn run() {
             get_synced_comic_in_search,
             get_synced_comic_in_weekly,
             open_log_file,
+            get_update_state,
+            check_for_update,
+            download_update,
+            cancel_update_download,
+            install_update,
+            open_update_path,
+            open_update_url,
         ])
         .events(tauri_specta::collect_events![
             DownloadEvent,
@@ -85,6 +97,7 @@ pub fn run() {
             ExportCbzEvent,
             ExportPdfEvent,
             LogEvent,
+            UpdateEvent,
         ]);
 
     #[cfg(debug_assertions)]
@@ -134,6 +147,10 @@ pub fn run() {
             app.manage(export_lock);
 
             logger::init(app.handle())?;
+
+            let update_manager = UpdateManager::new(app.handle());
+            app.manage(update_manager);
+            restore_pending_download_tasks(app.handle());
 
             Ok(())
         })

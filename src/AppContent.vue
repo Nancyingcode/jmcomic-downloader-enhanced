@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { commands, type Config } from './bindings.ts'
 import LoginDialog from './dialogs/LoginDialog.vue'
 import MessageCenterDialog from './dialogs/MessageCenterDialog.vue'
@@ -16,6 +16,9 @@ import LogDialog from './dialogs/LogDialog.vue'
 import WeeklyPane from './panes/WeeklyPane.vue'
 import SettingsDialog from './dialogs/SettingsDialog/SettingsDialog.vue'
 import ImmersiveTitlebar from './components/ImmersiveTitlebar.vue'
+import UpdateCenterDialog from './dialogs/UpdateCenterDialog.vue'
+import UpdateReadyToast from './components/UpdateReadyToast.vue'
+import { useUpdateStore } from './stores/update.ts'
 
 const store = useStore()
 
@@ -31,6 +34,177 @@ const messageCenterShowing = ref<boolean>(false)
 const isLoggedIn = computed<boolean>(() => store.userProfile !== undefined)
 
 const isTauriRuntime = '__TAURI_INTERNALS__' in window
+
+const updateStore = useUpdateStore()
+// 已经弹出过就绪 Toast 的目标版本；同一版本在本次运行内只弹一次
+const readyToastVersion = ref<string>('')
+let autoCheckDelayTimer: ReturnType<typeof setTimeout> | undefined
+let autoCheckIntervalTimer: ReturnType<typeof setInterval> | undefined
+
+const readyToastVisible = computed<boolean>(() => {
+  const release = updateStore.state.release
+  if (updateStore.state.phase !== 'ready' || release === null) {
+    return false
+  }
+  if (readyToastVersion.value !== release.version) {
+    return false
+  }
+  return !updateStore.isSkippedVersion(release.version) && !updateStore.isRemindedFor(release.version)
+})
+
+function clearUpdateTimers() {
+  if (autoCheckDelayTimer !== undefined) {
+    clearTimeout(autoCheckDelayTimer)
+    autoCheckDelayTimer = undefined
+  }
+  if (autoCheckIntervalTimer !== undefined) {
+    clearInterval(autoCheckIntervalTimer)
+    autoCheckIntervalTimer = undefined
+  }
+}
+
+function maybeShowReadyToast() {
+  const release = updateStore.state.release
+  if (updateStore.state.phase !== 'ready' || release === null) {
+    return
+  }
+  if (updateStore.isSkippedVersion(release.version) || updateStore.isRemindedFor(release.version)) {
+    return
+  }
+  if (readyToastVersion.value === release.version) {
+    return
+  }
+  readyToastVersion.value = release.version
+}
+
+// 后台检查需要自行记录消息中心/触发自动下载；弹窗内的检查由更新中心就地反馈
+async function runUpdateCheck() {
+  const next = await updateStore.check()
+  const release = next.release
+  if (next.phase === 'available' && release !== null) {
+    messageCenter.push({
+      level: 'info',
+      title: `发现新版本 v${release.version}`,
+      content: '可在更新中心查看更新内容并下载安装；已开启自动下载时会在后台准备安装包。',
+      source: 'update',
+      dedupeKey: `update:available:${release.version}`,
+    })
+    const shouldAutoDownload =
+      store.config?.autoDownloadUpdates === true &&
+      !updateStore.isSkippedVersion(release.version) &&
+      !updateStore.isRemindedFor(release.version)
+    if (shouldAutoDownload) {
+      void updateStore.download()
+    }
+    return
+  }
+  if (next.phase === 'error') {
+    messageCenter.push({
+      level: 'error',
+      title: '检查更新失败',
+      content: next.error ?? '未知错误',
+      source: 'update',
+      dedupeKey: 'update:check-error',
+    })
+  }
+}
+
+function scheduleAutoUpdateCheck() {
+  clearUpdateTimers()
+  if (!isTauriRuntime || store.config?.autoCheckUpdates !== true) {
+    return
+  }
+  autoCheckDelayTimer = setTimeout(() => {
+    autoCheckDelayTimer = undefined
+    void runUpdateCheck()
+  }, 15_000)
+  autoCheckIntervalTimer = setInterval(() => {
+    const phase = updateStore.state.phase
+    const busy = ['checking', 'downloading', 'verifying', 'installing'].includes(phase)
+    if (!busy) {
+      void runUpdateCheck()
+    }
+  }, 24 * 60 * 60 * 1000)
+}
+
+async function handleInstallUpdate() {
+  readyToastVersion.value = ''
+  try {
+    await updateStore.install()
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : String(error)
+    message.error('安装更新失败', errorMessage, { source: 'update', dedupeKey: 'update:install-error' })
+  }
+}
+
+watch(
+  () => updateStore.state.phase,
+  (phase, previousPhase) => {
+    if (!isTauriRuntime) {
+      return
+    }
+    const release = updateStore.state.release
+    if (phase === 'downloading') {
+      readyToastVersion.value = ''
+      return
+    }
+    if (phase === 'ready' && release !== null) {
+      if (!updateStore.isSkippedVersion(release.version)) {
+        messageCenter.push({
+          level: 'success',
+          title: `v${release.version} 已就绪`,
+          content: '安装包已下载并通过更新签名与 SHA256 校验，重启后生效。',
+          source: 'update',
+          dedupeKey: `update:ready:${release.version}`,
+        })
+        maybeShowReadyToast()
+      }
+      return
+    }
+    if (phase === 'error' && (previousPhase === 'downloading' || previousPhase === 'verifying')) {
+      const errorMessage = updateStore.state.error ?? '未知错误'
+      message.error('更新失败', errorMessage, {
+        source: 'update',
+        dedupeKey: `update:failed:${release?.version ?? 'unknown'}`,
+      })
+    }
+  },
+)
+
+watch(
+  () => updateStore.remindTick,
+  () => {
+    if (!isTauriRuntime) {
+      return
+    }
+    const phase = updateStore.state.phase
+    const release = updateStore.state.release
+    if (release === null || updateStore.isSkippedVersion(release.version)) {
+      return
+    }
+    if (phase === 'available' && store.config?.autoDownloadUpdates === true) {
+      void updateStore.download()
+      return
+    }
+    if (phase === 'ready') {
+      maybeShowReadyToast()
+    }
+  },
+)
+
+watch(
+  () => store.config?.autoCheckUpdates,
+  (enabled) => {
+    if (!isTauriRuntime || store.config === undefined) {
+      return
+    }
+    if (enabled === true) {
+      scheduleAutoUpdateCheck()
+    } else {
+      clearUpdateTimers()
+    }
+  },
+)
 
 // `npm run dev` 直接在浏览器中运行时没有 Tauri 后端，提供默认配置避免界面被 v-if 隐藏成白屏
 function createBrowserPreviewConfig(): Config {
@@ -58,6 +232,11 @@ function createBrowserPreviewConfig(): Config {
     createPdfConcurrency: 4,
     enableMergePdf: true,
     exportSkipMode: 'None',
+    updateChannel: 'stable',
+    autoCheckUpdates: true,
+    autoDownloadUpdates: true,
+    pauseDownloadsBeforeInstall: true,
+    remindLaterHours: 24,
   }
 }
 
@@ -113,6 +292,17 @@ onMounted(async () => {
   // 获取配置
   store.config = await commands.getConfig()
   store.lastSyncedAt = Date.now()
+
+  await updateStore.init()
+  const installMarker = updateStore.consumeInstallMarker()
+  if (installMarker !== undefined && installMarker.version === updateStore.state.currentVersion) {
+    message.success(`已更新到 v${installMarker.version}`, '更新已完成，本次启动运行的是新版本。', {
+      source: 'update',
+      dedupeKey: `update:installed:${installMarker.version}`,
+    })
+  }
+  scheduleAutoUpdateCheck()
+
   // 如果username和password不为空，尝试登录
   if (store.config.username !== '' && store.config.password !== '') {
     const result = await commands.login(store.config.username, store.config.password, 'startup-auto-login')
@@ -123,6 +313,11 @@ onMounted(async () => {
     store.userProfile = result.data
     message.success('自动登录成功', '', { source: 'login' })
   }
+})
+
+onBeforeUnmount(() => {
+  clearUpdateTimers()
+  updateStore.dispose()
 })
 </script>
 
@@ -136,6 +331,7 @@ onMounted(async () => {
       :unread-error-count="messageCenter.unreadErrorCount"
       @open-log="logViewerShowing = true"
       @open-message-center="messageCenterShowing = true"
+      @open-update="updateStore.openDialog(true)"
       @open-settings="settingsDialogShowing = true"
       @open-about="aboutDialogShowing = true"
       @open-login="loginDialogShowing = true"
@@ -159,6 +355,8 @@ onMounted(async () => {
     <AboutDialog v-model:showing="aboutDialogShowing" />
     <LogDialog v-model:showing="logViewerShowing" />
     <SettingsDialog v-model:showing="settingsDialogShowing" />
+    <UpdateCenterDialog v-model:showing="updateStore.dialogShowing" @install="handleInstallUpdate" />
+    <UpdateReadyToast :show="readyToastVisible" @install="handleInstallUpdate" @close="readyToastVersion = ''" />
   </div>
 </template>
 

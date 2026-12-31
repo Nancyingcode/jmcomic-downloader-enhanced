@@ -262,6 +262,47 @@ async openLogFile(path: string) : Promise<Result<LogMetadata[], CommandError>> {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+async getUpdateState() : Promise<UpdateState> {
+    return await TAURI_INVOKE("get_update_state");
+},
+async checkForUpdate() : Promise<UpdateState> {
+    return await TAURI_INVOKE("check_for_update");
+},
+async downloadUpdate() : Promise<Result<UpdateState, CommandError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("download_update") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async cancelUpdateDownload() : Promise<UpdateState> {
+    return await TAURI_INVOKE("cancel_update_download");
+},
+async installUpdate() : Promise<Result<null, CommandError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("install_update") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async openUpdatePath() : Promise<Result<null, CommandError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("open_update_path") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async openUpdateUrl(url: string) : Promise<Result<null, CommandError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("open_update_url", { url }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 }
 }
 
@@ -274,14 +315,16 @@ downloadEvent: DownloadEvent,
 exportCbzEvent: ExportCbzEvent,
 exportPdfEvent: ExportPdfEvent,
 logEvent: LogEvent,
-updateDownloadedComicsEvent: UpdateDownloadedComicsEvent
+updateDownloadedComicsEvent: UpdateDownloadedComicsEvent,
+updateEvent: UpdateEvent
 }>({
 downloadAllFavoritesEvent: "download-all-favorites-event",
 downloadEvent: "download-event",
 exportCbzEvent: "export-cbz-event",
 exportPdfEvent: "export-pdf-event",
 logEvent: "log-event",
-updateDownloadedComicsEvent: "update-downloaded-comics-event"
+updateDownloadedComicsEvent: "update-downloaded-comics-event",
+updateEvent: "update-event"
 })
 
 /** user-defined constants **/
@@ -319,7 +362,7 @@ export type Config = { username: string; password: string; downloadDir: string; 
 /**
  * 导出跳过模式
  */
-exportSkipMode: ExportSkipMode }
+exportSkipMode: ExportSkipMode; updateChannel: UpdateChannel; autoCheckUpdates: boolean; autoDownloadUpdates: boolean; pauseDownloadsBeforeInstall: boolean; remindLaterHours: number }
 export type DownloadAllFavoritesEvent = { event: "GetFavoritesStart" } | { event: "GetComicsProgress"; data: { current: number; total: number } } | { event: "StartCreateDownloadTasks"; data: { comicId: number; comicTitle: string; current: number; total: number } } | { event: "CreatingDownloadTask"; data: { comicId: number; current: number } } | { event: "EndCreateDownloadTasks"; data: { comicId: number } } | { event: "GetComicsEnd" }
 export type DownloadEvent = { event: "Speed"; data: { speed: string } } | { event: "Sleeping"; data: { chapterId: number; remainingSec: number } } | { event: "TaskCreate"; data: { state: DownloadTaskState; comic: Comic; chapterInfo: ChapterInfo; downloadedImgCount: number; totalImgCount: number } } | { event: "TaskDelete"; data: { chapterId: number } } | { event: "TaskUpdate"; data: { chapterId: number; state: DownloadTaskState; downloadedImgCount: number; totalImgCount: number } }
 export type DownloadFormat = "Jpeg" | "Png" | "Webp"
@@ -359,6 +402,11 @@ export type SearchResult = { searchQuery: string; total: number; content: ComicI
 export type SearchResultVariant = { SearchResult: SearchResult } | { Comic: Comic }
 export type SearchSort = "Latest" | "View" | "Picture" | "Like"
 export type UpdateDownloadedComicsEvent = { event: "GetComicStart"; data: { total: number } } | { event: "GetComicProgress"; data: { current: number; total: number } } | { event: "CreateDownloadTasksStart"; data: { comicId: number; comicTitle: string; current: number; total: number } } | { event: "CreateDownloadTaskProgress"; data: { comicId: number; current: number } } | { event: "CreateDownloadTasksEnd"; data: { comicId: number } } | { event: "GetComicEnd" }
+export type UpdateChannel = "stable" | "beta"
+export type UpdateEvent = { event: "State"; data: { state: UpdateState } }
+export type UpdatePhase = "idle" | "checking" | "upToDate" | "available" | "downloading" | "verifying" | "ready" | "installing" | "error"
+export type UpdateReleaseInfo = { version: string; base: string; revision: number; prerelease: string | null; channel: string; notes: string; pubDate: string; installUrl: string; installName: string; installSize: number | null; portableUrl: string | null; portableName: string | null; portableSize: number | null; notesUrl: string | null }
+export type UpdateState = { phase: UpdatePhase; currentVersion: string; release: UpdateReleaseInfo | null; downloaded: number; total: number | null; error: string | null; lastCheckedAt: number | null; readyPath: string | null; installSupported: boolean }
 export type WeeklyType = { id: string; title: string }
 
 /** tauri-specta globals **/

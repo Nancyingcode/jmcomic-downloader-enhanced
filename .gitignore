@@ -25,3 +25,6 @@ dist-ssr
 
 # DSH 临时目录
 .dsh-tmp/
+
+# 更新签名私钥：只保存在本地与 GitHub Secrets，绝不提交
+artifacts/jm-updater.key

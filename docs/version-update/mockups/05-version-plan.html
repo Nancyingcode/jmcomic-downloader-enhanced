@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang='zh-CN'>
+<head>
+<meta charset='utf-8'>
+<title>05 · enhanced 版本体系</title>
+<link rel='stylesheet' href='app.css'>
+<style>
+  .v-plan { display:flex; flex-direction:column; gap:14px; }
+  .v-row--top { flex:none; height:362px; display:grid; grid-template-columns:1.34fr .88fr; gap:14px; }
+  .v-row--bottom { flex:1; min-height:0; display:grid; grid-template-columns:1.26fr .84fr; gap:14px; }
+  .v-plan .card { min-height:0; overflow:hidden; display:flex; flex-direction:column; }
+  .v-plan .card__head { margin-bottom:8px; }
+
+  .ver-display { display:flex; align-items:flex-end; gap:7px; margin:2px 0 7px; }
+  .ver-v { align-self:flex-end; padding-bottom:8px; font:700 22px/1 var(--font-num); color:var(--ink-400); }
+  .ver-seg { display:flex; flex-direction:column; align-items:flex-start; gap:4px; padding:8px 15px; border-radius:14px; line-height:1; }
+  .ver-seg small { font-family:var(--font-ui); font-size:9px; font-weight:700; letter-spacing:.12em; opacity:.7; }
+  .ver-seg--base { background:#2B2118; color:#FFF6EC; box-shadow:0 8px 16px -10px rgba(43,33,24,.5); }
+  .ver-seg--base strong { font:600 36px/1 var(--font-num); letter-spacing:.01em; }
+  .ver-seg--line { background:var(--brand-50); border:1px solid #F4D6BA; color:var(--brand-700); justify-content:center; padding:8px 14px; }
+  .ver-seg--line strong { font:700 26px/1 var(--font-ui); letter-spacing:-.02em; }
+  .ver-seg--rev { background:linear-gradient(160deg,#FF9A3D 0%,#F26A00 100%); color:#fff; box-shadow:0 8px 16px -10px rgba(194,74,0,.65); }
+  .ver-seg--rev strong { font:600 36px/1 var(--font-num); }
+  .ver-dash { align-self:center; font:700 22px/1 var(--font-num); color:var(--ink-300); }
+  .read-line { margin:0 0 9px; font-size:11.5px; line-height:1.55; color:var(--ink-600); }
+  .read-line strong { margin-right:4px; color:var(--ink-900); }
+  .rule-box { margin-top:auto; padding:10px 12px; border-radius:11px; border:1px solid var(--line); background:rgba(247,241,232,.7); display:flex; flex-direction:column; gap:7px; }
+  .rule-row { display:flex; align-items:flex-start; gap:8px; font-size:11px; line-height:1.5; color:var(--ink-700); }
+  .rule-row .pill { flex:none; margin-top:1px; height:20px; padding:0 7px; font-size:9.5px; }
+  .rule-row code.k { font-size:10px; }
+
+  .file-title { display:flex; align-items:center; gap:6px; margin:1px 0 3px; font:600 10.5px/1.2 var(--font-code); color:var(--ink-600); }
+  .file-title svg { width:12px; height:12px; color:var(--brand-600); }
+  .code-card { margin:0; padding:9px 13px; border-radius:11px; background:#241C15; color:#F4EADC; font:500 10.5px/1.5 var(--font-code); box-shadow:inset 0 1px 0 rgba(255,255,255,.06), 0 10px 20px -16px rgba(36,28,21,.6); white-space:pre; }
+  .code-card .ck { color:#FFB47A; }
+  .code-card .cv { color:#BFE8D6; }
+  .code-card .cp { color:#9E8F7C; }
+  .derived-title { display:flex; align-items:baseline; gap:7px; margin:9px 0 2px; font-size:11px; font-weight:700; color:var(--ink-800); }
+  .derived-title span { font-size:8.5px; font-weight:700; letter-spacing:.12em; color:#A07B58; }
+  .derived { margin:0; padding:0; list-style:none; display:flex; flex-direction:column; }
+  .derived li { display:flex; align-items:baseline; gap:7px; padding:3.5px 0; border-bottom:1px dashed rgba(235,226,213,.9); font-size:10px; line-height:1.35; }
+  .derived li:last-child { border-bottom:0; }
+  .dv-k { flex:none; width:98px; color:var(--ink-500); font-size:9.5px; }
+  .dv-arrow { flex:none; color:var(--brand-500); font-family:var(--font-num); font-size:10px; }
+  .dv-v { min-width:0; font:500 9.5px/1.45 var(--font-code); color:var(--ink-700); word-break:break-all; }
+  .dv-v b { font-weight:600; color:var(--ink-800); }
+  .source-note { margin:auto 0 0; padding-top:5px; font-size:9px; line-height:1.45; color:var(--ink-400); }
+
+  .tl-wrap { position:relative; flex:1; min-height:0; margin-top:2px; display:flex; flex-direction:column; justify-content:center; gap:26px; }
+  .tl-lanes { display:flex; align-items:stretch; gap:10px; height:142px; }
+  .tl-lane-label { flex:none; width:88px; display:flex; flex-direction:column; justify-content:center; gap:3px; }
+  .tl-lane-label strong { font-size:11.5px; font-weight:700; color:var(--ink-800); line-height:1.2; }
+  .tl-lane-label span { font:500 9px/1.3 var(--font-code); color:var(--ink-400); }
+  .tl-track { position:relative; flex:1; min-width:0; }
+  .tl-line { position:absolute; left:0; right:0; top:68px; height:2px; border-radius:2px; }
+  .tl-track--up .tl-line { background:linear-gradient(90deg,#D8C7B3 0%,#D8C7B3 72%,#E7D9C8 72%,#E7D9C8 100%); }
+  .tl-track--enh .tl-line { background:linear-gradient(90deg,#FFD2AE 0%,#FF9238 56%,#F0E2D1 56.4%,#CBBBA7 100%); }
+  .tl-node { position:absolute; top:0; width:122px; height:142px; transform:translateX(-50%); text-align:center; }
+  .tl-dot { position:absolute; left:50%; top:62px; width:12px; height:12px; margin-left:-6px; border-radius:50%; background:#3F3327; border:2px solid #FFFCF7; box-shadow:0 0 0 1px #3F3327; }
+  .tl-track--enh .tl-dot { background:linear-gradient(160deg,#FF9A3D,#F26A00); box-shadow:0 0 0 1px #F26A00, 0 4px 8px -4px rgba(194,74,0,.6); }
+  .tl-tag { position:absolute; left:0; right:0; top:18px; }
+  .tl-ver { display:inline-block; padding:1px 4px; border-radius:5px; font:600 9.5px/1.45 var(--font-num); letter-spacing:.01em; color:var(--ink-700); white-space:nowrap; }
+  .tl-meta { display:block; margin-top:2px; font-size:9px; color:var(--ink-400); white-space:nowrap; }
+  .tl-sub { position:absolute; left:0; right:0; top:88px; font-size:9px; color:var(--ink-400); white-space:nowrap; }
+  .tl-node--future .tl-dot { background:#FFFCF7; border:1.6px dashed #B9A48B; box-shadow:none; }
+  .tl-track--enh .tl-node--future .tl-dot { border:1.6px dashed #FFB47A; background:#FFF6EC; box-shadow:none; }
+  .tl-node--future .tl-ver { color:var(--ink-400); }
+  .tl-node--current .tl-dot { width:16px; height:16px; top:60px; margin-left:-8px; box-shadow:0 0 0 5px rgba(255,122,0,.16), 0 0 0 1px #F26A00; }
+  .tl-node--current .tl-ver { background:var(--brand-500); color:#fff; padding:2px 6px; box-shadow:0 4px 10px -5px rgba(194,74,0,.75); }
+  .tl-node--current .tl-meta { color:var(--brand-700); font-weight:600; }
+  .tl-node--current .tl-sub { color:var(--brand-700); font-weight:600; }
+  .tl-legend { flex:none; display:flex; align-items:center; gap:14px; padding-top:8px; border-top:1px dashed var(--line); font-size:10px; color:var(--ink-500); }
+  .tl-legend .lg { display:inline-block; width:9px; height:9px; margin-right:5px; border-radius:50%; vertical-align:middle; }
+  .lg--done { background:#F26A00; }
+  .lg--now { background:var(--brand-500); box-shadow:0 0 0 3px rgba(255,122,0,.16); }
+  .lg--next { background:#FFFCF7; border:1.4px dashed #C7B49C; }
+  .tl-caption { margin-left:auto; font-size:9.5px; color:var(--ink-400); white-space:nowrap; }
+
+  .rules-table { display:flex; flex-direction:column; margin-top:2px; }
+  .rules-th { display:grid; grid-template-columns:1.02fr 1.12fr; gap:8px; padding:0 4px 6px; border-bottom:1px solid var(--line); font-size:8.5px; font-weight:700; letter-spacing:.12em; color:#A07B58; }
+  .rules-item { display:grid; grid-template-columns:1.02fr 1.12fr; gap:8px; padding:9px 4px; border-bottom:1px dashed var(--line); align-items:start; }
+  .rules-item:last-child { border-bottom:0; }
+  .scenario { font-size:11.5px; font-weight:600; line-height:1.35; color:var(--ink-800); }
+  .scenario small { display:block; margin-top:2px; font-size:9.5px; font-weight:400; color:var(--ink-400); }
+  .action { font-size:10px; line-height:1.45; color:var(--ink-600); }
+  .action code { display:inline-block; margin-top:3px; font-family:var(--font-code); font-size:9.5px; color:var(--ink-800); background:rgba(239,230,218,.8); border-radius:5px; padding:2px 5px; white-space:nowrap; }
+  .chan-title { margin:11px 0 6px; font-size:8.5px; font-weight:700; letter-spacing:.12em; color:#A07B58; }
+  .chan { display:flex; align-items:flex-start; gap:8px; padding:8px 10px; border-radius:10px; border:1px solid var(--line); background:rgba(255,255,255,.6); }
+  .chan + .chan { margin-top:7px; }
+  .chan__name { flex:none; display:flex; align-items:center; gap:5px; font-size:10.5px; font-weight:600; color:var(--ink-700); white-space:nowrap; padding-top:1px; }
+  .chan p { margin:0; font-size:10px; line-height:1.5; color:var(--ink-500); }
+  .rules-note { margin:auto 0 0; padding-top:8px; font-size:9.5px; line-height:1.5; color:var(--ink-400); }
+</style>
+</head>
+<body>
+<svg width='0' height='0' style='position:absolute' aria-hidden='true'>
+ <symbol id='i-file' viewBox='0 0 24 24'><path d='M6.5 3.5h7.5l4 4v13h-11.5z'/><path d='M14 3.5v4h4'/></symbol>
+</svg>
+<div class='board'>
+ <header class='board-head'>
+  <div>
+   <div class='board-kicker'>VERSION SYSTEM · ARTBOARD 05</div>
+   <h1 class='board-title'>enhanced 自有版本体系 <span>上游基线 + 迭代号 · 与上游解耦的发布节奏</span></h1>
+  </div>
+  <div class='board-meta'>
+   <span class='board-tag'>当前基线 <strong>v0.18.0</strong></span>
+   <span class='board-tag'>下一版 <strong>v0.18.0-enhanced.4</strong></span>
+   <span class='board-tag'>通道 <strong>stable · beta（可选）</strong></span>
+  </div>
+ </header>
+ <div class='canvas v-plan'>
+  <div class='v-row--top'>
+   <section class='card v-anatomy'>
+    <div class='card__head'>
+     <div class='card__no'>A</div>
+     <div><div class='card__title'>版本号怎么读</div><div class='card__sub'>上游基线 + 私有线标识 + 迭代号，三段式一眼看懂来源</div></div>
+     <span class='card__hint'>SemVer 预发布结构 · 仅在 enhanced 通道内比较</span>
+    </div>
+    <div class='ver-display'>
+     <span class='ver-v'>v</span>
+     <span class='ver-seg ver-seg--base'><small>上游基线</small><strong>0.18.0</strong></span>
+     <span class='ver-dash'>-</span>
+     <span class='ver-seg ver-seg--line'><small>私有线标识</small><strong>enhanced</strong></span>
+     <span class='ver-dash'>.</span>
+     <span class='ver-seg ver-seg--rev'><small>迭代号</small><strong>4</strong></span>
+    </div>
+    <p class='read-line'><strong>读法</strong>基于上游 v0.18.0 的第 <b>4</b> 个 enhanced 自用版本。每次对外发布迭代号 +1；同步到新的上游基线后，迭代号从 1 重新开始。</p>
+    <div class='rule-box'>
+     <div class='rule-row'><span class='pill pill--orange'>排序</span><span>先比上游基线（SemVer），基线相同再比迭代号整数；只在 enhanced 自己的更新源内比较，不与上游正式版混排。</span></div>
+     <div class='rule-row'><span class='pill pill--muted'>示例</span><span><code class='k'>0.18.0-enhanced.5</code> &gt; <code class='k'>0.18.0-enhanced.4</code>　<code class='k'>0.19.0-enhanced.1</code> &gt; <code class='k'>0.18.0-enhanced.12</code></span></div>
+     <div class='rule-row'><span class='pill pill--warn'>边界</span><span>SemVer 把 <code class='k'>-enhanced.N</code> 当作预发布，数值低于同基线上游正式版 0.18.0；因此更新检查绝不直接读取上游仓库的 Latest Release。</span></div>
+    </div>
+   </section>
+   <section class='card v-source'>
+    <div class='card__head'>
+     <div class='card__no'>B</div>
+     <div><div class='card__title'>单一版本源</div><div class='card__sub'>只改一处，其余派生</div></div>
+    </div>
+    <div class='file-title'><svg class='ic'><use href='#i-file'/></svg>enhanced-version.json（规划）</div>
+    <pre class='code-card'><span class='cp'>{</span>
+  <span class='ck'>"base"</span><span class='cp'>:</span> <span class='cv'>"0.18.0"</span><span class='cp'>,</span>
+  <span class='ck'>"revision"</span><span class='cp'>:</span> <span class='cv'>4</span><span class='cp'>,</span>
+  <span class='ck'>"channel"</span><span class='cp'>:</span> <span class='cv'>"stable"</span>
+<span class='cp'>}</span></pre>
+    <div class='derived-title'>派生去向 <span>BUILD-TIME DERIVED</span></div>
+    <ul class='derived'>
+     <li><span class='dv-k'>Git tag</span><span class='dv-arrow'>→</span><span class='dv-v'><b>v0.18.0-enhanced.4</b></span></li>
+     <li><span class='dv-k'>安装包</span><span class='dv-arrow'>→</span><span class='dv-v'>jmcomic-downloader_0.18.0-enhanced.4_windows_x64.exe</span></li>
+     <li><span class='dv-k'>关于页 / 更新中心</span><span class='dv-arrow'>→</span><span class='dv-v'><b>v0.18.0-enhanced.4</b>（顶栏折叠为 v0.18 + ENHANCED）</span></li>
+     <li><span class='dv-k'>更新清单</span><span class='dv-arrow'>→</span><span class='dv-v'>latest.json · SHA256SUMS.txt（随 Release 发布）</span></li>
+     <li><span class='dv-k'>tauri.conf.json</span><span class='dv-arrow'>→</span><span class='dv-v'>构建前由脚本注入，不再手改多处 manifest</span></li>
+    </ul>
+    <p class='source-note'>发布脚本在 CI 中校验 tag 与清单一致、迭代号单调递增；不一致直接终止发布。package.json / Cargo.toml 不再作为版本依据。</p>
+   </section>
+  </div>
+  <div class='v-row--bottom'>
+   <section class='card v-timeline'>
+    <div class='card__head'>
+     <div class='card__no'>C</div>
+     <div><div class='card__title'>版本时间线</div><div class='card__sub'>上游基线与 enhanced 迭代并行：基线只在同步上游时变化</div></div>
+     <span class='card__hint'>示意 · 已发布 / 本次规划 / 未来</span>
+    </div>
+    <div class='tl-wrap'>
+     <div class='tl-lanes'>
+      <div class='tl-lane-label'><strong>上游镜像</strong><span>main</span></div>
+      <div class='tl-track tl-track--up'>
+       <div class='tl-line'></div>
+       <div class='tl-node' style='left:9%'><div class='tl-tag'><span class='tl-ver'>v0.18.0</span><span class='tl-meta'>当前基线</span></div><i class='tl-dot'></i><div class='tl-sub'>与上游同步的干净镜像</div></div>
+       <div class='tl-node tl-node--future' style='left:72%'><div class='tl-tag'><span class='tl-ver'>v0.19.0</span><span class='tl-meta'>下次上游基线</span></div><i class='tl-dot'></i><div class='tl-sub'>同步后再合入 enhanced</div></div>
+      </div>
+     </div>
+     <div class='tl-lanes'>
+      <div class='tl-lane-label'><strong>enhanced 线</strong><span>个人集成</span></div>
+      <div class='tl-track tl-track--enh'>
+       <div class='tl-line'></div>
+       <div class='tl-node' style='left:9%'><div class='tl-tag'><span class='tl-ver'>v0.18.0-enhanced.1</span><span class='tl-meta'>已发布 tag</span></div><i class='tl-dot'></i><div class='tl-sub'>暖纸阅览室 · 自绘标题栏</div></div>
+       <div class='tl-node' style='left:24%'><div class='tl-tag'><span class='tl-ver'>v0.18.0-enhanced.2</span><span class='tl-meta'>已发布 tag</span></div><i class='tl-dot'></i><div class='tl-sub'>消息中心 · 搜索卡片增强</div></div>
+       <div class='tl-node' style='left:39%'><div class='tl-tag'><span class='tl-ver'>v0.18.0-enhanced.3</span><span class='tl-meta'>已发布 tag</span></div><i class='tl-dot'></i><div class='tl-sub'>章节图片预览 · 库存搜索</div></div>
+       <div class='tl-node tl-node--current' style='left:56%'><div class='tl-tag'><span class='tl-ver'>v0.18.0-enhanced.4</span><span class='tl-meta'>本次规划 · 待发布</span></div><i class='tl-dot'></i><div class='tl-sub'>更新中心 · 发布流水线</div></div>
+       <div class='tl-node tl-node--future' style='left:85%'><div class='tl-tag'><span class='tl-ver'>v0.19.0-enhanced.1</span><span class='tl-meta'>同步后首版</span></div><i class='tl-dot'></i><div class='tl-sub'>基线 0.19.0 · 迭代号归 1</div></div>
+      </div>
+     </div>
+    </div>
+    <div class='tl-legend'>
+     <span><i class='lg lg--done'></i>已发布 tag</span>
+     <span><i class='lg lg--now'></i>本次规划</span>
+     <span><i class='lg lg--next'></i>未来 / 待同步</span>
+     <span class='tl-caption'>当前 HEAD 在 enhanced.3 之后已合并「库存加载优化」「登录取消超时」，计划随 enhanced.4 发布</span>
+    </div>
+   </section>
+   <section class='card v-rules'>
+    <div class='card__head'>
+     <div class='card__no'>D</div>
+     <div><div class='card__title'>递增规则与通道</div><div class='card__sub'>什么时候 +1，什么时候归 1</div></div>
+    </div>
+    <div class='rules-table'>
+     <div class='rules-th'><span>变更场景</span><span>版本动作 · 示例</span></div>
+     <div class='rules-item'><div class='scenario'>自用功能 / 修复 / 优化<small>面向用户的一次 enhanced 发布</small></div><div class='action'>迭代号 +1<code>0.18.0-enhanced.4 → .5</code></div></div>
+     <div class='rules-item'><div class='scenario'>同步上游新版本<small>先同步 main，再合入 enhanced</small></div><div class='action'>基线更新，迭代号归 1<code>0.19.0-enhanced.1</code></div></div>
+     <div class='rules-item'><div class='scenario'>实验分支 / 未发布提交<small>feat/enhanced/* 或本地 WIP</small></div><div class='action'>不占号、不打 tag<code>仅内部迭代</code></div></div>
+     <div class='rules-item'><div class='scenario'>预发布尝鲜（可选）<small>仅 beta 通道可见</small></div><div class='action'>beta 后缀递增<code>0.18.0-enhanced.5-beta.1</code></div></div>
+    </div>
+    <div class='chan-title'>发布通道 · CHANNELS</div>
+    <div class='chan'><span class='chan__name'><span class='pill pill--orange'>stable</span>默认</span><p>全部 enhanced.N 正式自用版本；应用默认只检查该通道。</p></div>
+    <div class='chan'><span class='chan__name'><span class='pill pill--muted'>beta</span>手动</span><p>enhanced.N-beta.M 预发布；需在设置中显式开启，不混入 stable。</p></div>
+    <p class='rules-note'>不回推上游：main 保持上游干净镜像，enhanced 的版本号与 tag 只属于个人 Fork，不进入上游 PR。</p>
+   </section>
+  </div>
+ </div>
+ <footer class='board-foot'>
+  <span>JM DOWNLOADER · ENHANCED VERSIONING CONCEPT · 2026</span>
+  <span>ARTBOARD 05 / 08 · 1600 × 1000 · 暖纸阅览室</span>
+ </footer>
+</div>
+</body>
+</html>

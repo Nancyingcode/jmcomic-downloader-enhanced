@@ -6,8 +6,15 @@ use tauri_specta::Event;
 
 use crate::{
     downloader::download_task_state::DownloadTaskState,
-    types::{ChapterInfo, Comic},
+    types::{ChapterInfo, Comic, UpdateState},
 };
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type, Event)]
+#[serde(tag = "event", content = "data")]
+pub enum UpdateEvent {
+    #[serde(rename_all = "camelCase")]
+    State { state: UpdateState },
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type, Event)]
 #[serde(tag = "event", content = "data")]

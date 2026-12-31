@@ -7,7 +7,10 @@
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",
     "preview": "vite preview",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "version:print": "node scripts/version.mjs print",
+    "version:sync": "node scripts/version.mjs sync",
+    "version:check": "node scripts/version.mjs check-tag"
   },
   "dependencies": {
     "@phosphor-icons/vue": "^2.2.1",

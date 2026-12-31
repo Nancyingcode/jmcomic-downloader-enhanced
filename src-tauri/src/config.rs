@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use crate::types::{DownloadFormat, ProxyMode};
+use crate::types::{DownloadFormat, ProxyMode, UpdateChannel};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::{AppHandle, Manager};
@@ -38,6 +38,12 @@ pub struct Config {
     pub enable_merge_pdf: bool,
     /// 导出跳过模式
     pub export_skip_mode: ExportSkipMode,
+    /// 更新与推送设置
+    pub update_channel: UpdateChannel,
+    pub auto_check_updates: bool,
+    pub auto_download_updates: bool,
+    pub pause_downloads_before_install: bool,
+    pub remind_later_hours: u64,
 }
 
 impl Config {
@@ -164,6 +170,11 @@ impl Config {
             create_pdf_concurrency: cpu_core_num,
             enable_merge_pdf: true,
             export_skip_mode: ExportSkipMode::default(),
+            update_channel: UpdateChannel::default(),
+            auto_check_updates: true,
+            auto_download_updates: true,
+            pause_downloads_before_install: true,
+            remind_later_hours: 24,
         }
     }
 }

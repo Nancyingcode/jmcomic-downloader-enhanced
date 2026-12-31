@@ -12,6 +12,7 @@ export type MessageCenterSource =
   | 'chapter'
   | 'export'
   | 'log'
+  | 'update'
 
 export type MessageCenterMessage = {
   id: number

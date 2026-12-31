@@ -6,6 +6,7 @@ import { getVersion } from '@tauri-apps/api/app'
 import { NAvatar, NButton, NDropdown } from 'naive-ui'
 import type { DropdownOption } from 'naive-ui'
 import {
+  PhArrowCircleUp,
   PhBell,
   PhBookOpen,
   PhBookmarkSimple,
@@ -22,6 +23,7 @@ import {
   PhX,
 } from '@phosphor-icons/vue'
 import { useStore } from '../store.ts'
+import { useUpdateStore } from '../stores/update.ts'
 import type { CurrentTabName } from '../types.ts'
 
 const props = defineProps<{
@@ -35,6 +37,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (event: 'open-log'): void
   (event: 'open-message-center'): void
+  (event: 'open-update'): void
   (event: 'open-settings'): void
   (event: 'open-about'): void
   (event: 'open-login'): void
@@ -50,6 +53,23 @@ const messageBellTitle = computed(() => {
 })
 
 const store = useStore()
+const updateStore = useUpdateStore()
+
+const updateReady = computed<boolean>(() => updateStore.hasActiveUpdate)
+const updateTooltip = computed<string>(() => {
+  const state = updateStore.state
+  const release = state.release
+  if (release === null) {
+    return '软件更新'
+  }
+  if (state.phase === 'ready') {
+    return `更新已就绪：v${release.version}`
+  }
+  if (state.phase === 'downloading' || state.phase === 'verifying') {
+    return `正在准备更新 v${release.version}（${updateStore.progressPercent}%）`
+  }
+  return `发现新版本 v${release.version}`
+})
 
 const navItems: Array<{ name: CurrentTabName; label: string; icon: Component }> = [
   { name: 'search', label: '搜索', icon: PhMagnifyingGlass },
@@ -77,6 +97,7 @@ const userMenuOptions: DropdownOption[] = [
 ]
 
 const versionLabel = ref<string>('')
+const isEnhancedBuild = ref<boolean>(false)
 const syncTime = computed<string>(() => {
   if (store.lastSyncedAt === undefined) {
     return ''
@@ -101,8 +122,14 @@ async function syncMaximized() {
 onMounted(async () => {
   try {
     const version = await getVersion()
-    // 顶栏只展示主次版本：0.18.0 -> v0.18
-    versionLabel.value = `v${version.replace(/\.\d+$/, '')}`
+    // 顶栏只展示主次版本：0.18.0-enhanced.4 -> v0.18，并单独标记 enhanced 版本线
+    if (version.includes('-enhanced.')) {
+      const base = version.slice(0, version.indexOf('-enhanced.'))
+      versionLabel.value = `v${base.replace(/\.\d+$/, '')}`
+      isEnhancedBuild.value = true
+    } else {
+      versionLabel.value = `v${version.replace(/\.\d+$/, '')}`
+    }
   } catch (error) {
     console.error(error)
   }
@@ -154,6 +181,7 @@ async function closeWindow() {
       </div>
       <div class="brand__name">JM 下载器</div>
       <div v-if="versionLabel !== ''" class="brand__ver">{{ versionLabel }}</div>
+      <div v-if="isEnhancedBuild" class="brand__enh">ENHANCED</div>
     </div>
     <span class="titlebar__sep" />
     <div class="titlebar__sync">
@@ -201,6 +229,14 @@ async function closeWindow() {
           :class="{ 'bell-badge--error': (props.unreadErrorCount ?? 0) > 0 }">
           {{ (props.unreadCount ?? 0) > 99 ? '99+' : props.unreadCount }}
         </span>
+      </button>
+      <button
+        type="button"
+        class="titlebar__icon titlebar__upd"
+        :class="{ 'titlebar__upd--ready': updateReady }"
+        :title="updateTooltip"
+        @click="emit('open-update')">
+        <PhArrowCircleUp :size="18" :weight="updateReady ? 'bold' : 'regular'" />
       </button>
       <button type="button" class="titlebar__icon" title="日志" @click="emit('open-log')">
         <PhClockCounterClockwise :size="18" />
@@ -326,6 +362,20 @@ async function closeWindow() {
   white-space: nowrap;
 }
 
+.brand__enh {
+  height: 19px;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 6px;
+  border: 1px solid #2B2118;
+  background: #2B2118;
+  color: #FFF3E4;
+  font: 700 8.5px/1 var(--font-num);
+  letter-spacing: .12em;
+  white-space: nowrap;
+}
+
 .titlebar__sep {
   flex: none;
   width: 1px;
@@ -442,6 +492,25 @@ async function closeWindow() {
 }
 .titlebar__icon:hover { background: #fff; border-color: #F4D6BA; color: var(--brand-700); }
 
+.titlebar__upd { position: relative; }
+.titlebar__upd--ready,
+.titlebar__upd--ready:hover {
+  background: var(--brand-50);
+  border-color: #F4D3B2;
+  color: var(--brand-700);
+}
+.titlebar__upd--ready::after {
+  content: '';
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--brand-500);
+  box-shadow: 0 0 0 2px #FFFCF7;
+}
+
 .titlebar__bell { position: relative; }
 .bell-badge {
   position: absolute;
@@ -523,6 +592,7 @@ async function closeWindow() {
   .nav__item { height: 34px; padding: 0 9px; }
   .nav__label,
   .brand__ver,
+  .brand__enh,
   .user-chip__name { display: none; }
   .user-chip { padding: 3px; gap: 4px; }
   .caption-btn { width: 34px; }

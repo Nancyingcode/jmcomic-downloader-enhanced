@@ -38,6 +38,8 @@ reqwest-middleware = { version = "0.3.3 " }
 base64 = { version = "0.22" }
 md5 = { version = "0.7.0" }
 aes = { version = "0.8.4" }
+minisign-verify = "0.2"
+sha2 = "0.10"
 
 eyre = { version = "0.6.12" }
 tokio = { version = "1.40.0", features = ["full"] }

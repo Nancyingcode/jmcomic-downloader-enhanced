@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang='zh-CN'>
+<head>
+<meta charset='utf-8'>
+<title>08 · 更新设置与推送矩阵</title>
+<link rel='stylesheet' href='app.css'>
+<style>
+  .v8 { display:grid; grid-template-columns:616px minmax(0,1fr); gap:14px; }
+  .v8 .card { min-height:0; overflow:hidden; display:flex; flex-direction:column; }
+  .v8-right { min-height:0; display:grid; grid-template-rows:max-content minmax(0,1fr); gap:14px; }
+  .v8-set { padding:15px 18px 13px; }
+  .set-top { flex:none; display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+  .set-title-group { display:flex; align-items:center; gap:10px; }
+  .set-mark { width:32px; height:32px; border-radius:10px; display:grid; place-items:center; color:#fff; background:linear-gradient(150deg,#FF9A3D 0%,#F26A00 58%,#D85400 100%); box-shadow:inset 0 1px 0 rgba(255,255,255,.38), 0 7px 14px -7px rgba(194,74,0,.7); }
+  .set-mark svg { width:17px; height:17px; }
+  .set-title { font-size:15px; font-weight:700; color:var(--ink-900); line-height:1.2; }
+  .set-sub { margin-top:2px; font-size:9px; font-weight:700; letter-spacing:.1em; color:#A07B58; }
+  .set-x { width:28px; height:28px; border-radius:8px; border:1px solid var(--line); background:#fff; display:grid; place-items:center; color:var(--ink-500); }
+  .set-x svg { width:14px; height:14px; }
+  .set-tabs { flex:none; display:flex; gap:2px; padding:3px; margin-bottom:11px; border-radius:10px; background:#EFE6DA; border:1px solid #E4D6C4; }
+  .set-tabs span { flex:1; height:29px; display:inline-flex; align-items:center; justify-content:center; border-radius:8px; font-size:11px; font-weight:600; color:var(--ink-500); white-space:nowrap; }
+  .set-tabs .is-active { background:#fff; color:var(--brand-700); box-shadow:0 1px 2px rgba(54,38,20,.12), inset 0 0 0 1px rgba(242,211,180,.9); }
+  .set-body { flex:1; min-height:0; display:flex; flex-direction:column; gap:11px; }
+  .cur { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:11px 12px 11px 14px; border-radius:13px; border:1px solid #F3D3B3; background:radial-gradient(260px 100px at 100% 0%, rgba(255,146,56,.18), transparent 70%), linear-gradient(135deg,#FFF8EF 0%,#FFF2E3 100%); }
+  .cur__main { min-width:0; }
+  .cur__line { display:flex; align-items:center; gap:7px; margin-top:4px; }
+  .cur__ver { font:700 20px/1 var(--font-num); letter-spacing:-.01em; color:var(--ink-900); white-space:nowrap; }
+  .cur__line .pill { height:20px; font-size:9.5px; }
+  .cur__meta { margin-top:6px; font-size:9.8px; color:var(--ink-600); white-space:nowrap; }
+  .cur .btn { flex:none; }
+  .f-label { display:flex; align-items:center; gap:7px; font-size:11px; font-weight:700; color:var(--ink-800); line-height:1.2; }
+  .f-note { margin-left:auto; font-size:9px; font-weight:500; color:var(--ink-400); }
+  .seg--wide { display:flex; gap:2px; margin-top:6px; padding:3px; border-radius:10px; border:1px solid #E4D6C4; background:#EFE6DA; }
+  .seg--wide span { flex:1; height:29px; display:inline-flex; align-items:center; justify-content:center; gap:6px; border-radius:8px; font-size:11px; font-weight:600; color:var(--ink-500); white-space:nowrap; }
+  .seg--wide .is-active { background:#fff; color:var(--brand-700); box-shadow:0 1px 2px rgba(54,38,20,.12), inset 0 0 0 1px rgba(242,211,180,.9); }
+  .seg--wide small { padding:2px 5px; border-radius:5px; background:var(--brand-50); border:1px solid #F4D6BA; color:var(--brand-700); font-size:8.5px; font-weight:700; }
+  .f-desc { margin-top:5px; font-size:9.8px; line-height:1.5; color:var(--ink-500); }
+  .opt-list { border-radius:12px; border:1px solid var(--line); background:#fff; overflow:hidden; }
+  .opt-row { display:flex; align-items:center; gap:12px; padding:9px 12px; }
+  .opt-row + .opt-row { border-top:1px dashed var(--line); }
+  .opt-txt { flex:1; min-width:0; }
+  .opt-txt b { display:block; font-size:11.5px; font-weight:700; color:var(--ink-800); line-height:1.35; }
+  .opt-txt span { display:block; margin-top:2px; font-size:9.8px; line-height:1.5; color:var(--ink-500); }
+  .sw { position:relative; flex:none; width:30px; height:17px; border-radius:999px; background:#DCD0BF; box-shadow:inset 0 1px 2px rgba(60,40,20,.16); }
+  .sw i { position:absolute; top:2px; left:2px; width:13px; height:13px; border-radius:50%; background:#fff; box-shadow:0 1px 2px rgba(50,30,10,.25); }
+  .sw.is-on { background:var(--brand-500); box-shadow:inset 0 1px 2px rgba(120,50,0,.28); }
+  .sw.is-on i { left:auto; right:2px; }
+  .mini-row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .mini-field { height:40px; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 11px; border-radius:10px; border:1px solid var(--line); background:rgba(255,255,255,.66); }
+  .mini-field > span { font-size:10px; color:var(--ink-500); white-space:nowrap; }
+  .mini-value { display:flex; align-items:center; gap:5px; font-size:10.5px; font-weight:600; color:var(--ink-800); white-space:nowrap; }
+  .mini-value svg { width:12px; height:12px; color:var(--ink-400); }
+  .push-chips { display:flex; flex-wrap:wrap; gap:7px; margin-top:7px; }
+  .push-chip { height:27px; display:inline-flex; align-items:center; gap:6px; padding:0 10px; border-radius:8px; border:1px solid #F4D6BA; background:var(--brand-50); font-size:10px; font-weight:600; color:var(--brand-700); white-space:nowrap; }
+  .push-chip i { width:6px; height:6px; border-radius:50%; background:var(--success-500); box-shadow:0 0 0 3px rgba(31,158,107,.12); }
+  .set-foot { flex:none; margin-top:auto; padding-top:11px; border-top:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:9.5px; color:var(--ink-400); }
+  .set-foot b { color:var(--ink-600); font-weight:600; }
+  .set-foot__links { display:flex; gap:10px; color:var(--brand-700); font-weight:600; font-size:10px; white-space:nowrap; }
+
+  .v8-matrix { padding:14px 18px 12px; }
+  .v8-matrix .card__head { margin-bottom:6px; }
+  .matrix { display:flex; flex-direction:column; }
+  .m-row { display:grid; grid-template-columns:1.28fr .94fr 1.08fr 1.06fr; gap:10px; align-items:start; padding:8px 4px; border-bottom:1px dashed var(--line); }
+  .m-row:last-child { border-bottom:0; padding-bottom:2px; }
+  .m-head { padding:0 4px 6px; border-bottom:1px solid var(--line); }
+  .m-head span { font-size:8.5px; font-weight:700; letter-spacing:.12em; color:#A07B58; }
+  .m-row > span { min-width:0; font-size:10.2px; line-height:1.45; color:var(--ink-700); }
+  .m-event b { display:block; font-size:11.2px; font-weight:700; color:var(--ink-900); line-height:1.3; }
+  .m-row small { display:block; margin-top:2px; font-size:9px; line-height:1.35; color:var(--ink-400); }
+  .m-cell b { display:block; font-size:10.2px; font-weight:600; color:var(--ink-800); line-height:1.4; }
+  .m-muted { color:var(--ink-400) !important; }
+  .dot { display:inline-block; width:7px; height:7px; margin-right:5px; border-radius:50%; vertical-align:1px; }
+  .dot--orange { background:var(--brand-500); box-shadow:0 0 0 3px rgba(255,122,0,.14); }
+  .dot--grey { background:#D5C8B7; }
+  .m-notes { margin-top:7px; padding-top:6px; border-top:1px dashed var(--line); font-size:9px; line-height:1.45; color:var(--ink-400); }
+
+  .v8-pipe { padding:14px 18px 12px; }
+  .pipe-flow { display:flex; align-items:stretch; margin-top:2px; }
+  .pipe-node { flex:1; min-width:0; padding:9px 10px; border-radius:11px; border:1px solid var(--line); background:#fff; }
+  .pipe-node__top { display:flex; align-items:center; gap:6px; margin-bottom:4px; }
+  .pipe-node__no { flex:none; width:22px; height:22px; display:grid; place-items:center; border-radius:7px; border:1px solid #F4D6BA; background:var(--brand-50); color:var(--brand-700); font:700 9px/1 var(--font-num); letter-spacing:.02em; }
+  .pipe-node b { font-size:11px; font-weight:700; color:var(--ink-900); line-height:1.25; white-space:nowrap; }
+  .pipe-node small { display:block; font-size:9.2px; line-height:1.5; color:var(--ink-500); }
+  .pipe-arrow { flex:none; width:20px; display:grid; place-items:center; color:#C9B7A1; }
+  .pipe-arrow svg { width:14px; height:14px; }
+  .delivery-grid { display:grid; grid-template-columns:1fr 1fr; gap:9px; margin-top:11px; }
+  .d-card { display:flex; align-items:flex-start; gap:8px; padding:9px 11px; border-radius:11px; border:1px solid var(--line); background:rgba(247,241,232,.6); }
+  .d-icon { flex:none; width:24px; height:24px; display:grid; place-items:center; border-radius:7px; border:1px solid var(--line); background:#fff; color:var(--brand-700); }
+  .d-icon svg { width:13px; height:13px; }
+  .d-body { min-width:0; }
+  .d-body b { display:block; font-size:10.5px; font-weight:700; color:var(--ink-800); line-height:1.3; }
+  .d-body span { display:block; margin-top:2px; font-size:9.4px; line-height:1.55; color:var(--ink-500); }
+  .manifest { margin-top:10px; border-radius:11px; overflow:hidden; background:#241C15; color:#F4EADC; border:1px solid rgba(43,33,24,.9); box-shadow:0 10px 20px -16px rgba(36,28,21,.6); }
+  .manifest__bar { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 11px 5px; border-bottom:1px solid rgba(255,255,255,.08); font-size:8.5px; letter-spacing:.08em; color:#B9A58F; }
+  .manifest__bar b { color:#FFB47A; font-weight:700; }
+  .manifest pre { margin:0; padding:8px 11px 9px; font:500 9.4px/1.55 var(--font-code); color:#F4EADC; white-space:pre-wrap; }
+  .manifest .ck { color:#FFB47A; }
+  .manifest .cv { color:#BFE8D6; }
+  .manifest .cp { color:#9E8F7C; }
+  .pipe-foot { margin-top:auto; padding-top:10px; display:flex; align-items:center; justify-content:space-between; gap:10px; border-top:1px dashed var(--line); font-size:9.2px; line-height:1.45; color:var(--ink-400); }
+  .pipe-foot span { display:flex; align-items:center; gap:5px; }
+  .pipe-foot svg { width:12px; height:12px; color:var(--success-600); flex:none; }
+  .pipe-foot em { font-style:normal; color:var(--brand-700); font-weight:600; white-space:nowrap; }
+</style>
+</head>
+<body>
+<svg width='0' height='0' style='position:absolute' aria-hidden='true'>
+ <symbol id='i-gear' viewBox='0 0 24 24'><circle cx='12' cy='12' r='3.2'/><path d='M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2.1 2.1M15.9 15.9L18 18M18 6l-2.1 2.1M8.1 15.9L6 18'/></symbol>
+ <symbol id='i-x' viewBox='0 0 24 24'><path d='M6.5 6.5l11 11M17.5 6.5l-11 11'/></symbol>
+ <symbol id='i-refresh' viewBox='0 0 24 24'><path d='M20 12a8 8 0 1 1-2.6-5.9'/><path d='M20 4.5v4.8h-4.8'/></symbol>
+ <symbol id='i-check' viewBox='0 0 24 24'><path d='M5 12.5l4.6 4.6L19 6.8'/></symbol>
+ <symbol id='i-chev' viewBox='0 0 24 24'><path d='M6.5 9.5L12 15l5.5-5.5'/></symbol>
+ <symbol id='i-arrow' viewBox='0 0 24 24'><path d='M4.5 12h14M13 6.5l5.5 5.5L13 17.5'/></symbol>
+ <symbol id='i-shield' viewBox='0 0 24 24'><path d='M12 3.5l7 2.6v5.4c0 4.2-2.8 7.2-7 8.9-4.2-1.7-7-4.7-7-8.9V6.1z'/><path d='M8.8 12l2.3 2.3 4.2-4.4'/></symbol>
+ <symbol id='i-clock' viewBox='0 0 24 24'><circle cx='12' cy='12' r='8.5'/><path d='M12 7.5V12l3 2'/></symbol>
+ <symbol id='i-bell' viewBox='0 0 24 24'><path d='M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.7 2H4.8z'/><path d='M10 20.2a2.2 2.2 0 0 0 4 0'/></symbol>
+ <symbol id='i-tag' viewBox='0 0 24 24'><path d='M4 11.5V5.5A1.5 1.5 0 0 1 5.5 4h6l8 8-7.5 7.5-8-8z'/><circle cx='8.2' cy='8.2' r='1.2'/></symbol>
+ <symbol id='i-check-circle' viewBox='0 0 24 24'><circle cx='12' cy='12' r='8.5'/><path d='M8 12.3l2.8 2.8 5.2-5.6'/></symbol>
+ <symbol id='i-cube' viewBox='0 0 24 24'><path d='M12 3.5l7.5 3.9v9.2L12 20.5l-7.5-3.9V7.4z'/><path d='M4.5 7.4L12 11.3l7.5-3.9M12 11.3v9.2'/></symbol>
+ <symbol id='i-file' viewBox='0 0 24 24'><path d='M6.5 3.5h7.5l4 4v13h-11.5z'/><path d='M14 3.5v4h4M9 13.5h6M9 16.5h4'/></symbol>
+ <symbol id='i-upload' viewBox='0 0 24 24'><path d='M12 16V5M7.5 9.5L12 5l4.5 4.5M5 19.5h14'/></symbol>
+ <symbol id='i-rotate' viewBox='0 0 24 24'><path d='M4.5 12a7.5 7.5 0 0 1 12.8-5.3L20 9.5'/><path d='M20 4.5v5h-5M19.5 12a7.5 7.5 0 0 1-12.8 5.3L4 14.5'/><path d='M4 19.5v-5h5'/></symbol>
+ <symbol id='i-restart' viewBox='0 0 24 24'><path d='M19.5 12a7.5 7.5 0 1 1-2.4-5.5'/><path d='M19.5 4.8v4.5h-4.5'/></symbol>
+ <symbol id='i-info' viewBox='0 0 24 24'><circle cx='12' cy='12' r='8.5'/><path d='M12 11v5.5M12 7.8v.2'/></symbol>
+</svg>
+<div class='board'>
+ <header class='board-head'>
+  <div>
+   <div class='board-kicker'>SETTINGS &amp; PUSH · ARTBOARD 08</div>
+   <h1 class='board-title'>更新设置与推送矩阵 <span>用户可控的检查策略 · 明确的触达通道 · 可追溯的发布链路</span></h1>
+  </div>
+  <div class='board-meta'>
+   <span class='board-tag'>当前版本 <strong>v0.18.0-enhanced.4</strong></span>
+   <span class='board-tag'>触达 <strong>应用内 · 无服务端推送</strong></span>
+   <span class='board-tag'>窗口 <strong>1600 × 1000</strong></span>
+  </div>
+ </header>
+ <div class='canvas v8'>
+  <section class='card v8-set'>
+   <div class='set-top'>
+    <div class='set-title-group'>
+     <span class='set-mark'><svg class='ic'><use href='#i-gear'/></svg></span>
+     <div><div class='set-title'>设置</div><div class='set-sub'>更新与推送 · UPDATES &amp; PUSH</div></div>
+    </div>
+    <span class='set-x'><svg class='ic'><use href='#i-x'/></svg></span>
+   </div>
+   <div class='set-tabs'>
+    <span>下载相关</span><span>网络相关</span><span>导出相关</span><span class='is-active'>更新与推送</span>
+   </div>
+   <div class='set-body'>
+    <div class='cur'>
+     <div class='cur__main'>
+      <div class='kicker-sm'>CURRENT VERSION · 当前版本</div>
+      <div class='cur__line'><span class='cur__ver'>v0.18.0-enhanced.4</span><span class='pill pill--success'>已是最新</span></div>
+      <div class='cur__meta'>上游基线 0.18.0 · 迭代号 4 · 通道 stable · 上次检查 今天 18:22</div>
+     </div>
+     <span class='btn btn--outline btn--sm'><svg class='ic'><use href='#i-refresh'/></svg>检查更新</span>
+    </div>
+
+    <div class='field-block'>
+     <div class='f-label'>发布通道 <span class='f-note'>切换后下次检查生效</span></div>
+     <div class='seg--wide'>
+      <span class='is-active'>稳定版 stable <small>推荐</small></span>
+      <span>尝鲜版 beta</span>
+     </div>
+     <div class='f-desc'>稳定版只接收 enhanced.N 正式版；尝鲜版额外接收 beta 预发布，不适合日常使用。</div>
+    </div>
+
+    <div class='opt-list'>
+     <div class='opt-row'>
+      <div class='opt-txt'><b>启动时自动检查更新</b><span>启动后静默检查一次；有新版本时点亮顶栏更新图标，不打扰当前任务。</span></div>
+      <span class='sw is-on'><i></i></span>
+     </div>
+     <div class='opt-row'>
+      <div class='opt-txt'><b>自动下载并校验安装包</b><span>发现新版本后在后台下载与校验，就绪后才通过 Toast 和消息中心提醒安装。</span></div>
+      <span class='sw is-on'><i></i></span>
+     </div>
+     <div class='opt-row'>
+      <div class='opt-txt'><b>安装前暂停下载任务</b><span>点击「退出并安装」时暂停未完成任务，新版本启动后按原状态恢复；仅 Windows 安装版可用。</span></div>
+      <span class='sw is-on'><i></i></span>
+     </div>
+    </div>
+
+    <div class='mini-row'>
+     <div class='mini-field'><span>稍后提醒间隔</span><div class='mini-value'>24 小时后<svg class='ic'><use href='#i-chev'/></svg></div></div>
+     <div class='mini-field'><span>已跳过版本</span><div class='mini-value'>无</div></div>
+    </div>
+
+    <div class='push-block'>
+     <div class='f-label'>推送方式 <span class='f-note'>仅应用内 · 不请求系统通知权限</span></div>
+     <div class='push-chips'>
+      <span class='push-chip'><i></i>顶栏更新图标</span>
+      <span class='push-chip'><i></i>应用内 Toast</span>
+      <span class='push-chip'><i></i>消息中心记录</span>
+     </div>
+     <div class='f-desc'>发现新版本保持静默，只点亮顶栏图标；安装包就绪后弹出一次 Toast，并写入消息中心未读。</div>
+    </div>
+   </div>
+   <div class='set-foot'>
+    <span>更新源 <b>GitHub Releases</b> · 仅请求公开清单</span>
+    <span class='set-foot__links'><span>查看更新日志</span><span>关于</span></span>
+   </div>
+  </section>
+
+  <div class='v8-right'>
+   <section class='card v8-matrix'>
+    <div class='card__head'>
+     <div class='card__no'>B</div>
+     <div><div class='card__title'>推送触达矩阵</div><div class='card__sub'>每种更新事件只走约定的通道，避免重复打扰</div></div>
+     <span class='card__hint'>拉取式检查 · 应用内触达</span>
+    </div>
+    <div class='matrix'>
+     <div class='m-row m-head'>
+      <span>事件</span><span>顶栏更新图标</span><span>应用内 Toast</span><span>消息中心</span>
+     </div>
+     <div class='m-row'>
+      <span class='m-event'><b>发现新版本</b><small>available · 后台检查</small></span>
+      <span><i class='dot dot--orange'></i>点亮 + 橙点</span>
+      <span class='m-muted'>不弹出</span>
+      <span class='m-cell'><b>记录未读</b><small>信息 · 稍后处理</small></span>
+     </div>
+     <div class='m-row'>
+      <span class='m-event'><b>安装包已就绪</b><small>ready · 下载并校验</small></span>
+      <span><i class='dot dot--orange'></i>保持点亮</span>
+      <span class='m-cell'><b>弹出一次</b><small>已就绪 · 立即安装</small></span>
+      <span class='m-cell'><b>记录未读</b><small>成功 · 同版本去重</small></span>
+     </div>
+     <div class='m-row'>
+      <span class='m-event'><b>下载或校验失败</b><small>failed · 可重试</small></span>
+      <span><i class='dot dot--grey'></i>恢复普通</span>
+      <span class='m-cell'><b>失败提示一次</b><small>更新失败 · 重试</small></span>
+      <span class='m-cell'><b>记录未读</b><small>错误 · 保留错误摘要</small></span>
+     </div>
+     <div class='m-row'>
+      <span class='m-event'><b>安装完成并重启</b><small>installed · 新版本启动</small></span>
+      <span><i class='dot dot--grey'></i>恢复普通</span>
+      <span class='m-cell'><b>轻提示一次</b><small>已更新到 vX</small></span>
+      <span class='m-cell'><b>记录成功</b><small>可追溯 · 不重复提醒</small></span>
+     </div>
+    </div>
+    <div class='m-notes'>手动检查的结果在弹窗内即时反馈，不写消息中心；后台检查失败不弹 Toast，只记录日志与消息中心。</div>
+   </section>
+
+   <section class='card v8-pipe'>
+    <div class='card__head'>
+     <div class='card__no'>C</div>
+     <div><div class='card__title'>发布与推送链路</div><div class='card__sub'>从版本提交到客户端可见：每一步可验证、失败可定位、回滚有路径</div></div>
+     <span class='card__hint'>规划流程 · 本轮不执行</span>
+    </div>
+    <div class='pipe-flow'>
+     <div class='pipe-node'>
+      <div class='pipe-node__top'><span class='pipe-node__no'>01</span><b>版本准备</b></div>
+      <small>修改 enhanced-version.json，提交并打 tag <span style='white-space:nowrap'>v0.18.0-enhanced.4</span></small>
+     </div>
+     <span class='pipe-arrow'><svg class='ic'><use href='#i-arrow'/></svg></span>
+     <div class='pipe-node'>
+      <div class='pipe-node__top'><span class='pipe-node__no'>02</span><b>CI 校验</b></div>
+      <small>校验 tag 与清单一致、迭代号单调递增、custom-protocol 生效</small>
+     </div>
+     <span class='pipe-arrow'><svg class='ic'><use href='#i-arrow'/></svg></span>
+     <div class='pipe-node'>
+      <div class='pipe-node__top'><span class='pipe-node__no'>03</span><b>构建与签名</b></div>
+      <small>构建 NSIS 与便携版；生成更新签名、SHA256 与更新说明</small>
+     </div>
+     <span class='pipe-arrow'><svg class='ic'><use href='#i-arrow'/></svg></span>
+     <div class='pipe-node'>
+      <div class='pipe-node__top'><span class='pipe-node__no'>04</span><b>清单与资产</b></div>
+      <small>上传草稿 Release；生成 latest.json（version / notes / signature）</small>
+     </div>
+     <span class='pipe-arrow'><svg class='ic'><use href='#i-arrow'/></svg></span>
+     <div class='pipe-node'>
+      <div class='pipe-node__top'><span class='pipe-node__no'>05</span><b>人工发布</b></div>
+      <small>检查草稿资产后手动发布；客户端下次检查才可见</small>
+     </div>
+    </div>
+
+    <div class='delivery-grid'>
+     <div class='d-card'>
+      <span class='d-icon'><svg class='ic'><use href='#i-clock'/></svg></span>
+      <div class='d-body'><b>检查节奏</b><span>启动后延迟约 15 秒首次静默检查，应用运行期间每 24 小时检查一次；手动检查不受限制。</span></div>
+     </div>
+     <div class='d-card'>
+      <span class='d-icon'><svg class='ic'><use href='#i-bell'/></svg></span>
+      <div class='d-body'><b>提醒与去重</b><span>同一版本只在「就绪」时弹一次 Toast；稍后提醒默认 24 小时；跳过的版本不再提醒，手动检查仍可见。</span></div>
+     </div>
+     <div class='d-card'>
+      <span class='d-icon'><svg class='ic'><use href='#i-restart'/></svg></span>
+      <div class='d-body'><b>安装交接</b><span>仅 Windows NSIS 安装版支持应用内退出并安装；安装前暂停下载任务，重启后恢复；便携版走手动替换。</span></div>
+     </div>
+     <div class='d-card'>
+      <span class='d-icon'><svg class='ic'><use href='#i-rotate'/></svg></span>
+      <div class='d-body'><b>回滚策略</b><span>不删除已发布资产；撤回问题清单并发布更高的迭代号。自动更新只向前，不降级。</span></div>
+     </div>
+    </div>
+
+    <div class='manifest'>
+     <div class='manifest__bar'><b>latest.json · 清单示意</b><span>由流水线生成 · 另附 SHA256SUMS.txt · 客户端只读</span></div>
+     <pre><span class='cp'>{</span> <span class='ck'>"version"</span><span class='cp'>:</span> <span class='cv'>"0.18.0-enhanced.4"</span><span class='cp'>,</span> <span class='ck'>"notes"</span><span class='cp'>:</span> <span class='cv'>"…"</span><span class='cp'>,</span> <span class='ck'>"pub_date"</span><span class='cp'>:</span> <span class='cv'>"2026-12-31T10:20:00Z"</span><span class='cp'>,</span>
+    <span class='ck'>"platforms"</span><span class='cp'>:</span> <span class='cp'>{</span> <span class='ck'>"windows-x86_64"</span><span class='cp'>:</span> <span class='cp'>{</span> <span class='ck'>"signature"</span><span class='cp'>:</span> <span class='cv'>"…"</span><span class='cp'>,</span> <span class='ck'>"url"</span><span class='cp'>:</span> <span class='cv'>"…exe"</span> <span class='cp'>}</span> <span class='cp'>}</span> <span class='cp'>}</span></pre>
+    </div>
+
+    <div class='pipe-foot'>
+     <span><svg class='ic'><use href='#i-shield'/></svg>签名私钥只存 GitHub Secrets，公钥随应用内嵌；客户端只拉取公开清单，不上报设备信息。</span>
+     <em>仅 enhanced 通道 · 首期覆盖 Windows x64</em>
+    </div>
+   </section>
+  </div>
+ </div>
+ <footer class='board-foot'>
+  <span>JM DOWNLOADER · UPDATE SETTINGS &amp; PUSH MATRIX · 2026</span>
+  <span>ARTBOARD 08 / 08 · 1600 × 1000 · 暖纸阅览室</span>
+ </footer>
+</div>
+</body>
+</html>
