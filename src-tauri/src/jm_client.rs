@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -9,7 +10,7 @@ use base64::Engine;
 use bytes::Bytes;
 use eyre::{eyre, OptionExt, WrapErr};
 use image::ImageFormat;
-use parking_lot::RwLock;
+use parking_lot::{Mutex, RwLock};
 use reqwest::cookie::Jar;
 use reqwest::StatusCode;
 use reqwest_middleware::ClientWithMiddleware;
@@ -17,6 +18,7 @@ use reqwest_retry::policies::ExponentialBackoff;
 use reqwest_retry::{Jitter, RetryTransientMiddleware};
 use serde_json::json;
 use tauri::AppHandle;
+use tokio::sync::oneshot;
 use tracing::instrument;
 
 use crate::config::{API_DOMAIN_3, API_DOMAIN_4, MAX_FETCHED_API_DOMAIN_COUNT};
@@ -43,6 +45,8 @@ const API_DOMAIN_SERVER_URLS: [&str; 3] = [
     "https://rup4a04-c02.tos-cn-hongkong.bytepluses.com/newsvr-2025.txt",
     "https://rup4a04-c03.tos-cn-beijing.bytepluses.com.cn/newsvr-2025.txt",
 ];
+// 登录请求必须有上限，避免线路或代理异常时界面长时间停在登录中
+const LOGIN_TIMEOUT: Duration = Duration::from_secs(15);
 
 #[derive(Debug, Clone, PartialEq)]
 enum ApiPath {
@@ -80,6 +84,7 @@ pub struct JmClient {
     api_client: Arc<RwLock<ClientWithMiddleware>>,
     api_jar: Arc<Jar>,
     img_client: Arc<RwLock<ClientWithMiddleware>>,
+    login_cancellations: Arc<Mutex<HashMap<String, oneshot::Sender<()>>>>,
 }
 
 impl JmClient {
@@ -96,6 +101,7 @@ impl JmClient {
             api_client,
             api_jar,
             img_client,
+            login_cancellations: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 
@@ -104,6 +110,25 @@ impl JmClient {
         *self.api_client.write() = api_client;
         let img_client = create_img_client(&self.app);
         *self.img_client.write() = img_client;
+    }
+
+    fn register_login_cancellation(&self, request_id: &str) -> oneshot::Receiver<()> {
+        let (cancel_tx, cancel_rx) = oneshot::channel();
+        self.login_cancellations
+            .lock()
+            .insert(request_id.to_string(), cancel_tx);
+        cancel_rx
+    }
+
+    fn unregister_login_cancellation(&self, request_id: &str) {
+        let _ = self.login_cancellations.lock().remove(request_id);
+    }
+
+    pub fn cancel_login(&self, request_id: &str) -> bool {
+        let Some(cancel_tx) = self.login_cancellations.lock().remove(request_id) else {
+            return false;
+        };
+        cancel_tx.send(()).is_ok()
     }
 
     async fn jm_request(
@@ -169,6 +194,37 @@ impl JmClient {
 
     #[instrument(level = "error", skip_all)]
     pub async fn login(
+        &self,
+        username: &str,
+        password: &str,
+    ) -> eyre::Result<GetUserProfileRespData> {
+        match tokio::time::timeout(LOGIN_TIMEOUT, self.login_inner(username, password)).await {
+            Ok(result) => result,
+            Err(_) => Err(eyre!(
+                "登录超时（{}秒），请检查网络或切换线路后重试",
+                LOGIN_TIMEOUT.as_secs()
+            )),
+        }
+    }
+
+    #[instrument(level = "error", skip_all, fields(request_id = request_id))]
+    pub async fn login_cancellable(
+        &self,
+        request_id: &str,
+        username: &str,
+        password: &str,
+    ) -> eyre::Result<GetUserProfileRespData> {
+        let mut cancel_rx = self.register_login_cancellation(request_id);
+        let login_result = tokio::select! {
+            login_result = self.login(username, password) => login_result,
+            _ = &mut cancel_rx => Err(eyre!("登录已取消")),
+        };
+        self.unregister_login_cancellation(request_id);
+        login_result
+    }
+
+    #[instrument(level = "error", skip_all)]
+    async fn login_inner(
         &self,
         username: &str,
         password: &str,

@@ -46,6 +46,7 @@ pub fn run() {
             save_config,
             fetch_api_domains,
             login,
+            cancel_login,
             search,
             get_comic,
             get_chapter_preview,

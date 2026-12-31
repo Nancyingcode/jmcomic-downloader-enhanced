@@ -12,6 +12,9 @@ const message = useAppMessage()
 
 const showing = defineModel<boolean>('showing', { required: true })
 
+// 后端已有 15 秒超时，这里留出余量兜底，防止命令异常时界面永久停在登录中
+const LOGIN_TIMEOUT_MS = 20_000
+
 const username = ref<string>(store.config?.username ?? '')
 const password = ref<string>(store.config?.password ?? '')
 const remember = ref<boolean>(username.value !== '' && password.value !== '')
@@ -28,6 +31,16 @@ const LOGIN_STAGES = [
   { progress: 86, text: '正在同步账号信息...' },
 ] as const
 let loginProgressTimer: ReturnType<typeof setInterval> | undefined
+let loginTimeoutTimer: ReturnType<typeof setTimeout> | undefined
+let loginSequence = 0
+let activeLoginId: string | undefined
+
+function clearLoginTimeoutTimer() {
+  if (loginTimeoutTimer !== undefined) {
+    clearTimeout(loginTimeoutTimer)
+    loginTimeoutTimer = undefined
+  }
+}
 
 function stopLoginProgressTimer() {
   if (loginProgressTimer !== undefined) {
@@ -38,6 +51,7 @@ function stopLoginProgressTimer() {
 
 function resetLoginProgress() {
   stopLoginProgressTimer()
+  clearLoginTimeoutTimer()
   loggingIn.value = false
   loginProgress.value = 0
   loginStatus.value = ''
@@ -60,9 +74,52 @@ function startLoginProgress() {
   }, 350)
 }
 
+function startLoginTimeout(attemptId: string) {
+  clearLoginTimeoutTimer()
+  loginTimeoutTimer = setTimeout(() => {
+    loginTimeoutTimer = undefined
+    if (activeLoginId !== attemptId) {
+      return
+    }
+
+    activeLoginId = undefined
+    resetLoginProgress()
+    showing.value = false
+    void requestCancelLogin(attemptId)
+    message.error(`登录超时（${LOGIN_TIMEOUT_MS / 1000} 秒），请检查网络或切换线路后重试`)
+  }, LOGIN_TIMEOUT_MS)
+}
+
+async function requestCancelLogin(requestId: string) {
+  try {
+    await commands.cancelLogin(requestId)
+  } catch (error) {
+    console.error(error)
+  }
+}
+
+function cancelLogin() {
+  if (!loggingIn.value) {
+    return
+  }
+
+  const requestId = activeLoginId
+  activeLoginId = undefined
+  resetLoginProgress()
+  showing.value = false
+  if (requestId !== undefined) {
+    void requestCancelLogin(requestId)
+  }
+  message.info('已取消登录')
+}
+
 // 登出会清空配置中保存的账号密码，打开登录框时从最新配置同步，避免显示已清空的旧输入
 watch(showing, (isShowing) => {
-  if (!isShowing || store.config === undefined) {
+  if (!isShowing) {
+    cancelLogin()
+    return
+  }
+  if (store.config === undefined) {
     return
   }
   username.value = store.config.username
@@ -72,6 +129,11 @@ watch(showing, (isShowing) => {
 
 onBeforeUnmount(() => {
   stopLoginProgressTimer()
+  clearLoginTimeoutTimer()
+  if (activeLoginId !== undefined) {
+    void requestCancelLogin(activeLoginId)
+    activeLoginId = undefined
+  }
 })
 
 async function onLogin() {
@@ -87,9 +149,16 @@ async function onLogin() {
     return
   }
 
+  const attemptId = `login-${Date.now()}-${++loginSequence}`
+  activeLoginId = attemptId
   startLoginProgress()
+  startLoginTimeout(attemptId)
   try {
-    const result = await commands.login(username.value, password.value)
+    const result = await commands.login(username.value, password.value, attemptId)
+    if (activeLoginId !== attemptId) {
+      return
+    }
+    activeLoginId = undefined
     if (result.status === 'error') {
       resetLoginProgress()
       console.error(result.error)
@@ -97,6 +166,7 @@ async function onLogin() {
       return
     }
     stopLoginProgressTimer()
+    clearLoginTimeoutTimer()
     loginProgress.value = 100
     loginStatus.value = '登录成功'
     loggingIn.value = false
@@ -108,6 +178,10 @@ async function onLogin() {
     }
     showing.value = false
   } catch (error) {
+    if (activeLoginId !== attemptId) {
+      return
+    }
+    activeLoginId = undefined
     resetLoginProgress()
     console.error(error)
     message.error('登录失败')
@@ -115,9 +189,6 @@ async function onLogin() {
 }
 
 function closeLoginDialog() {
-  if (loggingIn.value) {
-    return
-  }
   showing.value = false
 }
 
@@ -132,14 +203,15 @@ function clearUsernameAndPasswordInConfig() {
 </script>
 
 <template>
-  <n-modal v-model:show="showing" :mask-closable="!loggingIn" :close-on-esc="!loggingIn">
+  <n-modal v-model:show="showing">
     <n-dialog
       :showIcon="false"
       title="账号登录"
       :positive-text="loggingIn ? '登录中...' : '登录'"
+      :negative-text="loggingIn ? '取消' : undefined"
       :loading="loggingIn"
-      :closable="!loggingIn"
       @positive-click="onLogin"
+      @negative-click="cancelLogin"
       @close="closeLoginDialog"
       @keydown.enter="onLogin">
       <div class="flex flex-col gap-2">
