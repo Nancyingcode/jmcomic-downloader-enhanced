@@ -167,6 +167,9 @@ jobs:
 
   macos-build:
     needs: get-version
+    # GitHub-hosted macOS runner 当前不可用（排队 15 分钟后被取消），默认跳过以免阻塞发布；
+    # 需要时在仓库 Variables 设置 ENABLE_MACOS_BUILD=true 即可恢复。
+    if: ${{ vars.ENABLE_MACOS_BUILD == 'true' }}
     env:
       VERSION: ${{ needs.get-version.outputs.VERSION }}
     outputs:
@@ -220,7 +223,7 @@ jobs:
           path: artifacts/*
 
   create-release:
-    needs: [ windows-build, linux-build, macos-build ]
+    needs: [ windows-build, linux-build ]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -237,18 +240,6 @@ jobs:
           name: linux-assets
           path: artifacts/linux
 
-      - name: Download macOS aarch64 assets
-        uses: actions/download-artifact@v4
-        with:
-          name: macos-assets-aarch64
-          path: artifacts/macos-aarch64
-
-      - name: Download macOS x86_64 assets
-        uses: actions/download-artifact@v4
-        with:
-          name: macos-assets-x86_64
-          path: artifacts/macos-x86_64
-
       - name: Create GitHub Release
         id: create_release
         uses: softprops/action-gh-release@v2
@@ -261,7 +252,5 @@ jobs:
           files: |
             artifacts/windows/*
             artifacts/linux/*
-            artifacts/macos-aarch64/*
-            artifacts/macos-x86_64/*
           draft: false
           prerelease: ${{ contains(needs.windows-build.outputs.VERSION, '-beta') }}
