@@ -27,13 +27,16 @@ async fetchApiDomains() : Promise<Result<string[], CommandError>> {
     else return { status: "error", error: e  as any };
 }
 },
-async login(username: string, password: string) : Promise<Result<GetUserProfileRespData, CommandError>> {
+async login(username: string, password: string, requestId: string) : Promise<Result<GetUserProfileRespData, CommandError>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("login", { username, password }) };
+    return { status: "ok", data: await TAURI_INVOKE("login", { username, password, requestId }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+async cancelLogin(requestId: string) : Promise<boolean> {
+    return await TAURI_INVOKE("cancel_login", { requestId });
 },
 async search(keyword: string, page: number, sort: SearchSort) : Promise<Result<SearchResultVariant, CommandError>> {
     try {

@@ -129,15 +129,23 @@ pub async fn login(
     app: AppHandle,
     username: String,
     password: String,
+    request_id: String,
 ) -> CommandResult<GetUserProfileRespData> {
     let jm_client = app.get_jm_client();
 
     let user_profile = jm_client
-        .login(&username, &password)
+        .login_cancellable(&request_id, &username, &password)
         .await
         .map_err(|err| CommandError::from("登录失败", err))?;
 
     Ok(user_profile)
+}
+
+#[tauri::command]
+#[specta::specta]
+#[instrument(level = "error", skip_all)]
+pub fn cancel_login(app: AppHandle, request_id: String) -> bool {
+    app.get_jm_client().cancel_login(&request_id)
 }
 
 #[tauri::command]

@@ -115,7 +115,7 @@ onMounted(async () => {
   store.lastSyncedAt = Date.now()
   // 如果username和password不为空，尝试登录
   if (store.config.username !== '' && store.config.password !== '') {
-    const result = await commands.login(store.config.username, store.config.password)
+    const result = await commands.login(store.config.username, store.config.password, 'startup-auto-login')
     if (result.status === 'error') {
       console.error(result.error)
       return
