@@ -4,6 +4,7 @@ use std::{
 };
 
 use eyre::{eyre, OptionExt, WrapErr};
+use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::AppHandle;
@@ -17,6 +18,16 @@ use crate::{
 };
 
 use super::{ChapterInfo, DirFmtParams};
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StoredChapterMetadata {
+    chapter_id: i64,
+    #[serde(default)]
+    is_pdf_exported: bool,
+    #[serde(default)]
+    is_cbz_exported: bool,
+}
 
 #[derive(Default, Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -159,20 +170,20 @@ impl Comic {
             .ok_or_eyre(format!("`{}`没有父目录", metadata_path.display()))?;
         let comic_download_dir = parent.to_path_buf();
 
+        comic.comic_download_dir = Some(comic_download_dir.clone());
+        comic.is_downloaded = Some(true);
+
+        // 先应用已有章节元数据，新版漫画的章节会全部命中，后续旧版目录扫描可直接跳过
+        comic.update_chapter_infos_fields_with_metadata_paths(chapter_metadata_paths)?;
+
         // TODO: 这是为了兼容v0.15.4及之前的版本，后续需要移除，计划在v0.17.0之后移除
         let created_chapter_metadata_paths = comic
             .create_chapter_metadata_for_old_version(&comic_download_dir)
             .wrap_err("为旧版本创建章节元数据失败")?;
 
-        comic.comic_download_dir = Some(comic_download_dir);
-        comic.is_downloaded = Some(true);
-
-        if created_chapter_metadata_paths.is_empty() {
-            comic.update_chapter_infos_fields_with_metadata_paths(chapter_metadata_paths)?;
-        } else {
-            let mut all_chapter_metadata_paths = chapter_metadata_paths.to_vec();
-            all_chapter_metadata_paths.extend(created_chapter_metadata_paths);
-            comic.update_chapter_infos_fields_with_metadata_paths(&all_chapter_metadata_paths)?;
+        if !created_chapter_metadata_paths.is_empty() {
+            comic
+                .update_chapter_infos_fields_with_metadata_paths(&created_chapter_metadata_paths)?;
         }
 
         Ok(comic)
@@ -353,41 +364,44 @@ impl Comic {
         &mut self,
         chapter_metadata_paths: &[PathBuf],
     ) -> eyre::Result<()> {
-        for metadata_path in chapter_metadata_paths {
-            let metadata_str = std::fs::read_to_string(metadata_path)
-                .wrap_err(format!("读取`{}`失败", metadata_path.display()))?;
+        if chapter_metadata_paths.is_empty() {
+            return Ok(());
+        }
 
-            let chapter_json: serde_json::Value = serde_json::from_str(&metadata_str).wrap_err(
-                format!(
-                    "将`{}`反序列化为serde_json::Value失败",
-                    metadata_path.display()
-                ),
-            )?;
+        let mut chapter_index_by_id: HashMap<i64, usize> =
+            HashMap::with_capacity(self.chapter_infos.len());
+        for (index, chapter_info) in self.chapter_infos.iter().enumerate() {
+            chapter_index_by_id
+                .entry(chapter_info.chapter_id)
+                .or_insert(index);
+        }
 
-            let chapter_id = chapter_json
-                .get("chapterId")
-                .and_then(serde_json::Value::as_i64)
-                .ok_or_eyre(format!("`{}`没有`chapterId`字段", metadata_path.display()))?;
+        // 章节较多时并行读取小文件，避免单本大漫画的章节元数据读取串行拖慢库存加载
+        let parsed_chapter_metadata = if chapter_metadata_paths.len() >= 8 {
+            chapter_metadata_paths
+                .par_iter()
+                .map(parse_stored_chapter_metadata)
+                .collect::<eyre::Result<Vec<_>>>()?
+        } else {
+            chapter_metadata_paths
+                .iter()
+                .map(parse_stored_chapter_metadata)
+                .collect::<eyre::Result<Vec<_>>>()?
+        };
 
-            if let Some(chapter_info) = self
-                .chapter_infos
-                .iter_mut()
-                .find(|chapter| chapter.chapter_id == chapter_id)
-            {
-                let parent = metadata_path
-                    .parent()
-                    .ok_or_eyre(format!("`{}`没有父目录", metadata_path.display()))?;
-                chapter_info.chapter_download_dir = Some(parent.to_path_buf());
-                chapter_info.is_downloaded = Some(true);
-                chapter_info.is_pdf_exported = chapter_json
-                    .get("isPdfExported")
-                    .and_then(serde_json::Value::as_bool)
-                    .unwrap_or(false);
-                chapter_info.is_cbz_exported = chapter_json
-                    .get("isCbzExported")
-                    .and_then(serde_json::Value::as_bool)
-                    .unwrap_or(false);
-            }
+        for (metadata_path, chapter_metadata) in parsed_chapter_metadata {
+            let Some(&chapter_index) = chapter_index_by_id.get(&chapter_metadata.chapter_id) else {
+                continue;
+            };
+
+            let parent = metadata_path
+                .parent()
+                .ok_or_eyre(format!("`{}`没有父目录", metadata_path.display()))?;
+            let chapter_info = &mut self.chapter_infos[chapter_index];
+            chapter_info.chapter_download_dir = Some(parent.to_path_buf());
+            chapter_info.is_downloaded = Some(true);
+            chapter_info.is_pdf_exported = chapter_metadata.is_pdf_exported;
+            chapter_info.is_cbz_exported = chapter_metadata.is_cbz_exported;
         }
         Ok(())
     }
@@ -412,6 +426,14 @@ impl Comic {
         &self,
         comic_download_dir: &Path,
     ) -> eyre::Result<Vec<PathBuf>> {
+        let has_chapter_without_metadata = self
+            .chapter_infos
+            .iter()
+            .any(|chapter| chapter.is_downloaded != Some(true));
+        if !has_chapter_without_metadata {
+            return Ok(Vec::new());
+        }
+
         let mut chapter_dirs = HashSet::new();
         for entry in std::fs::read_dir(comic_download_dir)?.filter_map(Result::ok) {
             let Ok(file_type) = entry.file_type() else {
@@ -425,22 +447,41 @@ impl Comic {
 
         let mut created_metadata_paths = Vec::new();
         for chapter_info in &self.chapter_infos {
-            let old_chapter_dir = comic_download_dir.join(&chapter_info.chapter_title);
-            let old_chapter_dir_exists = chapter_dirs.contains(&old_chapter_dir);
-            let old_chapter_metadata_path = old_chapter_dir.join("章节元数据.json");
-            let old_chapter_metadata_exists = old_chapter_metadata_path.exists();
-            if old_chapter_dir_exists && !old_chapter_metadata_exists {
-                // 如果旧版本的章节目录存在，但没有元数据文件，就创建一个
-                let mut info = chapter_info.clone();
-                info.chapter_download_dir = Some(old_chapter_dir);
-                info.is_downloaded = Some(true);
-                info.save_chapter_metadata()?;
-                created_metadata_paths.push(old_chapter_metadata_path);
+            // 已有章节元数据的章节无需再按旧版目录布局探测，避免每次加载都重复扫描全部章节
+            if chapter_info.is_downloaded == Some(true) {
+                continue;
             }
+
+            let old_chapter_dir = comic_download_dir.join(&chapter_info.chapter_title);
+            if !chapter_dirs.contains(&old_chapter_dir) {
+                continue;
+            }
+            let old_chapter_metadata_path = old_chapter_dir.join("章节元数据.json");
+            if old_chapter_metadata_path.exists() {
+                continue;
+            }
+
+            // 如果旧版本的章节目录存在，但没有元数据文件，就创建一个
+            let mut info = chapter_info.clone();
+            info.chapter_download_dir = Some(old_chapter_dir);
+            info.is_downloaded = Some(true);
+            info.save_chapter_metadata()?;
+            created_metadata_paths.push(old_chapter_metadata_path);
         }
 
         Ok(created_metadata_paths)
     }
+}
+
+fn parse_stored_chapter_metadata(
+    metadata_path: &PathBuf,
+) -> eyre::Result<(&PathBuf, StoredChapterMetadata)> {
+    let metadata_str = std::fs::read_to_string(metadata_path)
+        .wrap_err(format!("读取`{}`失败", metadata_path.display()))?;
+    let chapter_metadata: StoredChapterMetadata = serde_json::from_str(&metadata_str).wrap_err(
+        format!("将`{}`反序列化为章节元数据失败", metadata_path.display()),
+    )?;
+    Ok((metadata_path, chapter_metadata))
 }
 
 /// 收集漫画目录下的章节元数据文件路径；遇到章节目录后不再深入，跳过大体积图片目录
