@@ -96,7 +96,7 @@ jobs:
       - name: Generate update manifest and checksums
         shell: pwsh
         run: |
-          node scripts/generate-manifest.mjs --version "${{ env.VERSION }}" --dir artifacts --notes-file "docs/releases/${{ github.ref_name }}.md"
+          node scripts/generate-manifest.mjs --version "${{ env.VERSION }}" --dir artifacts --notes-file "docs/releases/v${{ env.VERSION }}.md"
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
