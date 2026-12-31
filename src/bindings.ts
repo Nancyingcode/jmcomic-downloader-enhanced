@@ -27,6 +27,9 @@ async fetchApiDomains() : Promise<Result<string[], CommandError>> {
     else return { status: "error", error: e  as any };
 }
 },
+async probeApiLines() : Promise<ApiLineProbe[]> {
+    return await TAURI_INVOKE("probe_api_lines");
+},
 async login(username: string, password: string, requestId: string) : Promise<Result<GetUserProfileRespData, CommandError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("login", { username, password, requestId }) };
@@ -288,6 +291,7 @@ updateDownloadedComicsEvent: "update-downloaded-comics-event"
 /** user-defined types **/
 
 export type ApiDomainMode = "Domain3" | "Domain4" | "Fetched1" | "Fetched2" | "Fetched3" | "Custom"
+export type ApiLineProbe = { domain: string; latencyMs: number | null }
 export type Category = { id: string | null; title: string | null }
 export type CategoryInWeeklyInfo = { id: string; title: string; time: string }
 export type CategoryRespData = { id: string | null; title: string | null }

@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use aes::cipher::generic_array::GenericArray;
 use aes::cipher::{BlockDecrypt, KeyInit};
@@ -28,7 +28,7 @@ use crate::responses::{
     GetWeeklyInfoRespData, GetWeeklyRespData, JmResp, RedirectRespData, SearchResp, SearchRespData,
     ToggleFavoriteRespData,
 };
-use crate::types::{FavoriteSort, ProxyMode, SearchSort};
+use crate::types::{ApiLineProbe, FavoriteSort, ProxyMode, SearchSort};
 use crate::utils;
 
 pub const IMAGE_DOMAIN: &str = "cdn-msp2.jmapiproxy2.cc";
@@ -47,6 +47,10 @@ const API_DOMAIN_SERVER_URLS: [&str; 3] = [
 ];
 // 登录请求必须有上限，避免线路或代理异常时界面长时间停在登录中
 const LOGIN_TIMEOUT: Duration = Duration::from_secs(15);
+// 线路探测需要独立超时，避免失效线路长时间阻塞线路拉取
+const API_DOMAIN_PROBE_TIMEOUT: Duration = Duration::from_secs(8);
+// 登录页线路探测并发执行，超时保持较短以便尽快给出可用状态
+const LOGIN_LINE_PROBE_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Clone, PartialEq)]
 enum ApiPath {
@@ -721,11 +725,44 @@ impl JmClient {
         Ok(fetched)
     }
 
+    /// 并发探测登录页线路延迟，超时或非 200 的线路返回 None
+    pub async fn probe_api_lines(&self, domains: &[String]) -> Vec<ApiLineProbe> {
+        let mut join_set = tokio::task::JoinSet::new();
+        for domain in domains {
+            let client = self.clone();
+            let domain = domain.clone();
+            join_set.spawn(async move {
+                let latency_ms = client
+                    .probe_api_domain_latency(&domain, LOGIN_LINE_PROBE_TIMEOUT)
+                    .await;
+                (domain, latency_ms)
+            });
+        }
+
+        let mut latency_by_domain = HashMap::new();
+        while let Some(result) = join_set.join_next().await {
+            if let Ok((domain, latency_ms)) = result {
+                latency_by_domain.insert(domain, latency_ms);
+            }
+        }
+
+        domains
+            .iter()
+            .map(|domain| ApiLineProbe {
+                domain: domain.clone(),
+                latency_ms: latency_by_domain.get(domain).copied().flatten(),
+            })
+            .collect()
+    }
+
     async fn probe_api_domain(&self, domain: &str) -> bool {
-        let Ok(ts) = SystemTime::now().duration_since(UNIX_EPOCH) else {
-            return false;
-        };
-        let ts = ts.as_secs();
+        self.probe_api_domain_latency(domain, API_DOMAIN_PROBE_TIMEOUT)
+            .await
+            .is_some()
+    }
+
+    async fn probe_api_domain_latency(&self, domain: &str, timeout: Duration) -> Option<u64> {
+        let ts = SystemTime::now().duration_since(UNIX_EPOCH).ok()?.as_secs();
         let token = utils::md5_hex(&format!("{ts}{APP_TOKEN_SECRET}"));
         let tokenparam = format!("{ts},{APP_VERSION}");
         let request = self
@@ -735,21 +772,26 @@ impl JmClient {
             .header("token", token)
             .header("tokenparam", tokenparam)
             .header("user-agent", REQUEST_USER_AGENT);
-        // 探测需要独立超时，避免单个失效线路长时间阻塞整次拉取
-        let Ok(Ok(resp)) = tokio::time::timeout(Duration::from_secs(8), request.send()).await
-        else {
-            return false;
-        };
-        if resp.status() != StatusCode::OK {
-            return false;
+        let started_at = Instant::now();
+        let probe_result = tokio::time::timeout(timeout, async {
+            let resp = request.send().await.ok()?;
+            if resp.status() != StatusCode::OK {
+                return None;
+            }
+            let body = resp.text().await.ok()?;
+            let value = serde_json::from_str::<serde_json::Value>(&body).ok()?;
+            let code = value.get("code").and_then(serde_json::Value::as_i64);
+            if code != Some(200) {
+                return None;
+            }
+            Some(())
+        })
+        .await;
+
+        match probe_result {
+            Ok(Some(())) => Some(started_at.elapsed().as_millis() as u64),
+            _ => None,
         }
-        let Ok(body) = resp.text().await else {
-            return false;
-        };
-        serde_json::from_str::<serde_json::Value>(&body)
-            .ok()
-            .and_then(|value| value.get("code").and_then(serde_json::Value::as_i64))
-            == Some(200)
     }
 
     #[instrument(level = "error", skip_all, fields(url = url))]

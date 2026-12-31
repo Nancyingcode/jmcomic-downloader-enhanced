@@ -45,6 +45,7 @@ pub fn run() {
             get_config,
             save_config,
             fetch_api_domains,
+            probe_api_lines,
             login,
             cancel_login,
             search,

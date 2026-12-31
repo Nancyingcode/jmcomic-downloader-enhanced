@@ -36,3 +36,10 @@ pub struct CategorySub {
     pub id: Option<String>,
     pub title: Option<String>,
 }
+
+#[derive(Default, Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ApiLineProbe {
+    pub domain: String,
+    pub latency_ms: Option<u64>,
+}

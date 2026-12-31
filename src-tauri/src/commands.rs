@@ -27,8 +27,9 @@ use crate::events::{DownloadAllFavoritesEvent, UpdateDownloadedComicsEvent};
 use crate::extensions::{AppHandleExt, EyreReportToMessage, WalkDirEntryExt};
 use crate::responses::{GetUserProfileRespData, GetWeeklyInfoRespData};
 use crate::types::{
-    ChapterInfo, Comic, ComicInFavorite, ComicInSearch, ComicInWeekly, FavoriteSort,
-    GetFavoriteResult, GetWeeklyResult, LogMetadata, SearchResultVariant, SearchSort,
+    ApiLineProbe, ChapterInfo, Comic, ComicInFavorite, ComicInSearch, ComicInWeekly,
+    FavoriteSort, GetFavoriteResult, GetWeeklyResult, LogMetadata, SearchResultVariant,
+    SearchSort,
 };
 use crate::{chapter_preview, export, logger, utils};
 
@@ -120,6 +121,15 @@ pub async fn fetch_api_domains(app: AppHandle) -> CommandResult<Vec<String>> {
     }
 
     Ok(fetched_api_domains)
+}
+
+#[tauri::command(async)]
+#[specta::specta]
+#[instrument(level = "error", skip_all)]
+pub async fn probe_api_lines(app: AppHandle) -> Vec<ApiLineProbe> {
+    let domains = app.get_config().read().get_configured_api_domains();
+    let jm_client = app.get_jm_client();
+    jm_client.probe_api_lines(&domains).await
 }
 
 #[tauri::command]

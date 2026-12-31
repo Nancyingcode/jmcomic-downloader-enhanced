@@ -78,6 +78,28 @@ impl Config {
         }
     }
 
+    /// 当前配置下登录页可探测的线路域名：固定线路在前，已拉取线路在后，必要时包含自定义线路
+    pub fn get_configured_api_domains(&self) -> Vec<String> {
+        let mut domains = vec![API_DOMAIN_3.to_string(), API_DOMAIN_4.to_string()];
+        for domain in self
+            .fetched_api_domains
+            .iter()
+            .take(MAX_FETCHED_API_DOMAIN_COUNT)
+        {
+            let domain = domain.trim();
+            if !domain.is_empty() && !domains.iter().any(|item| item == domain) {
+                domains.push(domain.to_string());
+            }
+        }
+        if self.api_domain_mode == ApiDomainMode::Custom {
+            let custom_domain = self.custom_api_domain.trim();
+            if !custom_domain.is_empty() && !domains.iter().any(|item| item == custom_domain) {
+                domains.push(custom_domain.to_string());
+            }
+        }
+        domains
+    }
+
     fn fetched_domain(&self, index: usize) -> String {
         // 拉取列表被下次拉取整体覆盖后可能变短，越界时回落到固定线路3
         self.fetched_api_domains
