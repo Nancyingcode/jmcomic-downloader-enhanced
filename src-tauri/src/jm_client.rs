@@ -82,15 +82,16 @@ impl ApiPath {
 pub struct JmClient {
     app: AppHandle,
     api_client: Arc<RwLock<ClientWithMiddleware>>,
-    api_jar: Arc<Jar>,
+    // Cookie 容器用 RwLock 包一层，登录前才能整体换成新的 Jar 丢弃旧 AVS
+    api_jar: Arc<RwLock<Arc<Jar>>>,
     img_client: Arc<RwLock<ClientWithMiddleware>>,
     login_cancellations: Arc<Mutex<HashMap<String, oneshot::Sender<()>>>>,
 }
 
 impl JmClient {
     pub fn new(app: AppHandle) -> Self {
-        let api_jar = Arc::new(Jar::default());
-        let api_client = create_api_client(&app, &api_jar);
+        let api_jar = Arc::new(RwLock::new(Arc::new(Jar::default())));
+        let api_client = create_api_client(&app, &api_jar.read().clone());
         let api_client = Arc::new(RwLock::new(api_client));
 
         let img_client = create_img_client(&app);
@@ -106,10 +107,19 @@ impl JmClient {
     }
 
     pub fn reload_client(&self) {
-        let api_client = create_api_client(&self.app, &self.api_jar);
+        let api_jar = self.api_jar.read().clone();
+        let api_client = create_api_client(&self.app, &api_jar);
         *self.api_client.write() = api_client;
         let img_client = create_img_client(&self.app);
         *self.img_client.write() = img_client;
+    }
+
+    /// 重建 API 会话：丢弃旧 Cookie（尤其是过期的 AVS），避免服务端复用旧 session 导致登录被拒绝
+    fn reset_api_session(&self) {
+        let fresh_jar = Arc::new(Jar::default());
+        *self.api_jar.write() = fresh_jar.clone();
+        let api_client = create_api_client(&self.app, &fresh_jar);
+        *self.api_client.write() = api_client;
     }
 
     fn register_login_cancellation(&self, request_id: &str) -> oneshot::Receiver<()> {
@@ -229,6 +239,9 @@ impl JmClient {
         username: &str,
         password: &str,
     ) -> eyre::Result<GetUserProfileRespData> {
+        // 登录前清空旧会话 Cookie，避免服务端复用过期 AVS 后直接拒绝登录
+        self.reset_api_session();
+
         let ts = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
         let form = json!({
             "username": username,
@@ -239,6 +252,20 @@ impl JmClient {
         // 检查http响应状态码
         let status = http_resp.status();
         let body = http_resp.text().await?;
+        if status == reqwest::StatusCode::UNAUTHORIZED {
+            let error_msg = serde_json::from_str::<serde_json::Value>(&body)
+                .ok()
+                .and_then(|value| {
+                    value
+                        .get("errorMsg")
+                        .and_then(serde_json::Value::as_str)
+                        .map(str::to_string)
+                })
+                .unwrap_or_else(|| body.clone());
+            return Err(eyre!(
+                "使用账号密码登录失败，服务端拒绝登录（{error_msg}），请检查账号密码；若确认无误，可能是服务端临时限制，稍后或切换线路重试"
+            ));
+        }
         if status != reqwest::StatusCode::OK {
             return Err(eyre!(
                 "使用账号密码登录失败，预料之外的状态码({status}): {body}"
