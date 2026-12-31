@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use aes::cipher::generic_array::GenericArray;
 use aes::cipher::{BlockDecrypt, KeyInit};
@@ -28,7 +28,7 @@ use crate::responses::{
     GetWeeklyInfoRespData, GetWeeklyRespData, JmResp, RedirectRespData, SearchResp, SearchRespData,
     ToggleFavoriteRespData,
 };
-use crate::types::{FavoriteSort, ProxyMode, SearchSort};
+use crate::types::{ApiLineProbe, FavoriteSort, ProxyMode, SearchSort};
 use crate::utils;
 
 pub const IMAGE_DOMAIN: &str = "cdn-msp2.jmapiproxy2.cc";
@@ -47,6 +47,10 @@ const API_DOMAIN_SERVER_URLS: [&str; 3] = [
 ];
 // 登录请求必须有上限，避免线路或代理异常时界面长时间停在登录中
 const LOGIN_TIMEOUT: Duration = Duration::from_secs(15);
+// 线路探测需要独立超时，避免失效线路长时间阻塞线路拉取
+const API_DOMAIN_PROBE_TIMEOUT: Duration = Duration::from_secs(8);
+// 登录页线路探测并发执行，超时保持较短以便尽快给出可用状态
+const LOGIN_LINE_PROBE_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Clone, PartialEq)]
 enum ApiPath {
@@ -82,15 +86,16 @@ impl ApiPath {
 pub struct JmClient {
     app: AppHandle,
     api_client: Arc<RwLock<ClientWithMiddleware>>,
-    api_jar: Arc<Jar>,
+    // Cookie 容器用 RwLock 包一层，登录前才能整体换成新的 Jar 丢弃旧 AVS
+    api_jar: Arc<RwLock<Arc<Jar>>>,
     img_client: Arc<RwLock<ClientWithMiddleware>>,
     login_cancellations: Arc<Mutex<HashMap<String, oneshot::Sender<()>>>>,
 }
 
 impl JmClient {
     pub fn new(app: AppHandle) -> Self {
-        let api_jar = Arc::new(Jar::default());
-        let api_client = create_api_client(&app, &api_jar);
+        let api_jar = Arc::new(RwLock::new(Arc::new(Jar::default())));
+        let api_client = create_api_client(&app, &api_jar.read().clone());
         let api_client = Arc::new(RwLock::new(api_client));
 
         let img_client = create_img_client(&app);
@@ -106,10 +111,19 @@ impl JmClient {
     }
 
     pub fn reload_client(&self) {
-        let api_client = create_api_client(&self.app, &self.api_jar);
+        let api_jar = self.api_jar.read().clone();
+        let api_client = create_api_client(&self.app, &api_jar);
         *self.api_client.write() = api_client;
         let img_client = create_img_client(&self.app);
         *self.img_client.write() = img_client;
+    }
+
+    /// 重建 API 会话：丢弃旧 Cookie（尤其是过期的 AVS），避免服务端复用旧 session 导致登录被拒绝
+    fn reset_api_session(&self) {
+        let fresh_jar = Arc::new(Jar::default());
+        *self.api_jar.write() = fresh_jar.clone();
+        let api_client = create_api_client(&self.app, &fresh_jar);
+        *self.api_client.write() = api_client;
     }
 
     fn register_login_cancellation(&self, request_id: &str) -> oneshot::Receiver<()> {
@@ -229,6 +243,9 @@ impl JmClient {
         username: &str,
         password: &str,
     ) -> eyre::Result<GetUserProfileRespData> {
+        // 登录前清空旧会话 Cookie，避免服务端复用过期 AVS 后直接拒绝登录
+        self.reset_api_session();
+
         let ts = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
         let form = json!({
             "username": username,
@@ -239,6 +256,20 @@ impl JmClient {
         // 检查http响应状态码
         let status = http_resp.status();
         let body = http_resp.text().await?;
+        if status == reqwest::StatusCode::UNAUTHORIZED {
+            let error_msg = serde_json::from_str::<serde_json::Value>(&body)
+                .ok()
+                .and_then(|value| {
+                    value
+                        .get("errorMsg")
+                        .and_then(serde_json::Value::as_str)
+                        .map(str::to_string)
+                })
+                .unwrap_or_else(|| body.clone());
+            return Err(eyre!(
+                "使用账号密码登录失败，服务端拒绝登录（{error_msg}），请检查账号密码；若确认无误，可能是服务端临时限制，稍后或切换线路重试"
+            ));
+        }
         if status != reqwest::StatusCode::OK {
             return Err(eyre!(
                 "使用账号密码登录失败，预料之外的状态码({status}): {body}"
@@ -694,11 +725,44 @@ impl JmClient {
         Ok(fetched)
     }
 
+    /// 并发探测登录页线路延迟，超时或非 200 的线路返回 None
+    pub async fn probe_api_lines(&self, domains: &[String]) -> Vec<ApiLineProbe> {
+        let mut join_set = tokio::task::JoinSet::new();
+        for domain in domains {
+            let client = self.clone();
+            let domain = domain.clone();
+            join_set.spawn(async move {
+                let latency_ms = client
+                    .probe_api_domain_latency(&domain, LOGIN_LINE_PROBE_TIMEOUT)
+                    .await;
+                (domain, latency_ms)
+            });
+        }
+
+        let mut latency_by_domain = HashMap::new();
+        while let Some(result) = join_set.join_next().await {
+            if let Ok((domain, latency_ms)) = result {
+                latency_by_domain.insert(domain, latency_ms);
+            }
+        }
+
+        domains
+            .iter()
+            .map(|domain| ApiLineProbe {
+                domain: domain.clone(),
+                latency_ms: latency_by_domain.get(domain).copied().flatten(),
+            })
+            .collect()
+    }
+
     async fn probe_api_domain(&self, domain: &str) -> bool {
-        let Ok(ts) = SystemTime::now().duration_since(UNIX_EPOCH) else {
-            return false;
-        };
-        let ts = ts.as_secs();
+        self.probe_api_domain_latency(domain, API_DOMAIN_PROBE_TIMEOUT)
+            .await
+            .is_some()
+    }
+
+    async fn probe_api_domain_latency(&self, domain: &str, timeout: Duration) -> Option<u64> {
+        let ts = SystemTime::now().duration_since(UNIX_EPOCH).ok()?.as_secs();
         let token = utils::md5_hex(&format!("{ts}{APP_TOKEN_SECRET}"));
         let tokenparam = format!("{ts},{APP_VERSION}");
         let request = self
@@ -708,21 +772,26 @@ impl JmClient {
             .header("token", token)
             .header("tokenparam", tokenparam)
             .header("user-agent", REQUEST_USER_AGENT);
-        // 探测需要独立超时，避免单个失效线路长时间阻塞整次拉取
-        let Ok(Ok(resp)) = tokio::time::timeout(Duration::from_secs(8), request.send()).await
-        else {
-            return false;
-        };
-        if resp.status() != StatusCode::OK {
-            return false;
+        let started_at = Instant::now();
+        let probe_result = tokio::time::timeout(timeout, async {
+            let resp = request.send().await.ok()?;
+            if resp.status() != StatusCode::OK {
+                return None;
+            }
+            let body = resp.text().await.ok()?;
+            let value = serde_json::from_str::<serde_json::Value>(&body).ok()?;
+            let code = value.get("code").and_then(serde_json::Value::as_i64);
+            if code != Some(200) {
+                return None;
+            }
+            Some(())
+        })
+        .await;
+
+        match probe_result {
+            Ok(Some(())) => Some(started_at.elapsed().as_millis() as u64),
+            _ => None,
         }
-        let Ok(body) = resp.text().await else {
-            return false;
-        };
-        serde_json::from_str::<serde_json::Value>(&body)
-            .ok()
-            .and_then(|value| value.get("code").and_then(serde_json::Value::as_i64))
-            == Some(200)
     }
 
     #[instrument(level = "error", skip_all, fields(url = url))]
